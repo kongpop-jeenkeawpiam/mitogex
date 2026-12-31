@@ -138,14 +138,14 @@ for filename1 in "${SAMPLES[@]}"; do
         file2="$1/Results/Fastp/${filename1}/${filename1}_2.fastq.gz"
     fi
 
-    # Perform alignment
-    bwa mem -t ${2} -M -P ${hg38_ref} "$i" "$file2" > $1/Results/SAM_rCRS/${filename1}.sam
+    # Later steps take any .bam file in this folder, so an unfinished one has another name and is removed on exit
+    partial="$1/Results/BAM_rCRS/${filename1}.bam.partial"
+    trap 'rm -f "$partial"' EXIT
 
-    # Convert SAM to BAM
-    samtools view -@${2} -bS $1/Results/SAM_rCRS/${filename1}.sam > $1/Results/BAM_rCRS/${filename1}.bam
-
-    # Remove SAM file after conversion
-    rm $1/Results/SAM_rCRS/${filename1}.sam
+    # Perform alignment and write the output as BAM
+    bwa mem -t "${2}" -M -P "${hg38_ref}" "$i" "$file2" |
+        samtools view -@"${2}" -b - > "$partial"
+    mv -f "$partial" "$1/Results/BAM_rCRS/${filename1}.bam"
 
     # Sort BAM and add read groups
     java -jar -Xmx8g $1/Software/picard/picard.jar AddOrReplaceReadGroups \
