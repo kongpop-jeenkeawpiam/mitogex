@@ -1,9 +1,6 @@
 #!/bin/bash
 set -eo pipefail  # Exit script if any command fails
 
-# shellcheck source-path=SCRIPTDIR source=samples.sh
-source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
-
 echo "Starting the pipeline..."
 
 file_long="$1/Software/file_log/file_long.txt"
@@ -19,6 +16,8 @@ echo "`date`"
 
 mkdir -p $1/Results/
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
 load_samples "$1" fastq
 
 echo "Selected QC tool: $qc_tool"
