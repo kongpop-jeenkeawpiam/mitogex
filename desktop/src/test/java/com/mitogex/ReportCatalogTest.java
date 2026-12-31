@@ -32,6 +32,15 @@ class ReportCatalogTest {
     }
 
     @Test
+    void findsFastqcReportsOfIlluminaNames() throws IOException {
+        file("FastQC/A/A_R1_001_fastqc.html");
+        file("FastQC/A/A_R2_001_fastqc.html");
+
+        assertEquals(List.of("Variants", "Read 1 quality", "Read 2 quality", "Alignment quality"),
+                new ReportCatalog(results).forSample("A").stream().map(ReportCatalog.Report::title).toList());
+    }
+
+    @Test
     void missingReportsStayListedWithAReason() throws IOException {
         file("FastQC/A/A_1_fastqc.html");
 

@@ -1,15 +1,11 @@
 package com.mitogex;
 
-import java.io.IOException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * One analysis, ready to run. Script names and argument order are a contract with
@@ -52,17 +48,9 @@ public record RunPlan(String project, InputFiles input, boolean recommended, QcT
         if (input == null) {
             problems.add("Choose the folder that holds your sequencing files.");
         } else if (input.kind() == InputFiles.Kind.NONE) {
-            problems.add("This folder has no paired FASTQ or BAM files. FASTQ names must end in _1.fastq.gz and _2.fastq.gz.");
+            problems.add("This folder has no paired FASTQ or BAM files. FASTQ names must end in _1 and _2, or _R1 and _R2, such as sample_1.fastq.gz.");
         } else if (input.complete().isEmpty()) {
-            problems.add("No sample has both read files. Add the missing _1 or _2 files.");
-        } else if (input.directory().toString().contains(" ")) {
-            problems.add("Move the files to a folder whose path has no spaces. The alignment scripts cannot read paths with spaces.");
-        } else if (!recommended && input.kind() == InputFiles.Kind.FASTQ
-                && input.complete().stream().anyMatch(s -> !s.read1().toString().endsWith("_1.fastq.gz"))) {
-            problems.add("With chosen steps, read files must end in _1.fastq.gz and _2.fastq.gz.");
-        }
-        if (problems.isEmpty()) {
-            problems.addAll(namingProblems(input, recommended, steps));
+            problems.add("No sample has both read files. Add the missing files, with the same ending as their pair.");
         }
         if (project.isEmpty()) {
             problems.add("Give the project a name.");
@@ -75,75 +63,6 @@ public record RunPlan(String project, InputFiles input, boolean recommended, QcT
             problems.add("Choose fastp, FastQC or both for quality control, or turn that step off.");
         }
         return problems;
-    }
-
-    /** Names the scripts would misread. They find read 2 and the sample name by editing the file path. */
-    private static List<String> namingProblems(InputFiles input, boolean recommended, Set<AnalysisStep> steps) {
-        if (input.kind() != InputFiles.Kind.FASTQ) {
-            return List.of();
-        }
-        if (recommended) {
-            if (input.directory().toString().contains("_1")) {
-                return List.of("Rename the folder so its path has no _1 in it. The pipeline changes every _1 to _2 to find read 2.");
-            }
-            return input.complete().stream().map(InputFiles.Sample::name).filter(n -> n.contains("_1")).findFirst()
-                    .map(n -> List.of("Rename the files of " + n + ". The pipeline changes every _1 to _2 to find read 2, so a sample name cannot contain _1."))
-                    .orElse(List.of());
-        }
-        if (steps.contains(AnalysisStep.ALIGNMENT) || steps.contains(AnalysisStep.VARIANT_CALLING)) {
-            return input.complete().stream().map(InputFiles.Sample::name).filter(n -> n.contains("_")).findFirst()
-                    .map(n -> List.of("Rename the files of " + n + ", or use recommended settings. With chosen steps, a sample name is cut at its first underscore."))
-                    .orElse(List.of());
-        }
-        return List.of();
-    }
-
-    /** Set when alignment would read trimmed files of an earlier run instead of the chosen folder. */
-    public static String staleReads(InputFiles input, boolean recommended, Set<AnalysisStep> steps, Set<QcTool> qcTools, Path resultsDir) {
-        boolean trims = steps.contains(AnalysisStep.QUALITY) && qcTools.contains(QcTool.FASTP);
-        if (recommended || input == null || input.kind() != InputFiles.Kind.FASTQ || !steps.contains(AnalysisStep.ALIGNMENT) || trims
-                || trimmedSamples(resultsDir).isEmpty()) {
-            return "";
-        }
-        return "Turn on fastp, or move " + resultsDir.resolve(ReportPaths.FASTP_DIR) + " elsewhere. It holds trimmed reads from an earlier run, and alignment would use those instead of this folder.";
-    }
-
-    /** Samples of earlier runs that the scripts pick up again, because they process whole result folders. */
-    public static List<String> processedAgain(InputFiles input, boolean trims, boolean sortsOnly, Path resultsDir) {
-        if (input == null || input.kind() != InputFiles.Kind.FASTQ) {
-            return List.of();
-        }
-        Set<String> names = new TreeSet<>();
-        if (trims) {
-            names.addAll(trimmedSamples(resultsDir));
-        }
-        if (sortsOnly) {
-            names.addAll(names(resultsDir.resolve("BAM_rCRS"), "*.bam"));
-        }
-        input.samples().forEach(s -> names.remove(s.name()));
-        return List.copyOf(names);
-    }
-
-    private static Set<String> trimmedSamples(Path resultsDir) {
-        Set<String> names = new TreeSet<>();
-        for (String sample : names(resultsDir.resolve(ReportPaths.FASTP_DIR), "*")) {
-            if (!names(resultsDir.resolve(ReportPaths.FASTP_DIR).resolve(sample), "*_1.fastq*").isEmpty()) {
-                names.add(sample);
-            }
-        }
-        return names;
-    }
-
-    private static Set<String> names(Path directory, String pattern) {
-        Set<String> names = new TreeSet<>();
-        if (Files.isDirectory(directory)) {
-            try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, pattern)) {
-                files.forEach(f -> names.add(f.getFileName().toString().replaceFirst("\\.bam$", "")));
-            } catch (IOException e) {
-                // An unreadable folder has nothing the scripts could use either.
-            }
-        }
-        return names;
     }
 
     /** Records the chosen files where the pipeline scripts look for them. Always runs first. */

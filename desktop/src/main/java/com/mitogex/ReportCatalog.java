@@ -65,8 +65,8 @@ public final class ReportCatalog {
                 "Run variant calling and variant annotation for this sample to list its variants."));
         List<Report> quality = List.of(
                 new Report("Read quality", results.resolve(ReportPaths.FASTP_DIR).resolve(sample).resolve(ReportPaths.fastpReport(sample)), ""),
-                new Report("Read 1 quality", results.resolve(ReportPaths.FASTQC_DIR).resolve(sample).resolve(ReportPaths.fastqcRead1(sample)), ""),
-                new Report("Read 2 quality", results.resolve(ReportPaths.FASTQC_DIR).resolve(sample).resolve(ReportPaths.fastqcRead2(sample)), ""));
+                new Report("Read 1 quality", fastqc(sample, 1), ""),
+                new Report("Read 2 quality", fastqc(sample, 2), ""));
         List<Report> made = quality.stream().filter(Report::exists).toList();
         reports.addAll(made.isEmpty()
                 ? List.of(new Report("Read quality", quality.get(0).file(), "Run quality control with fastp or FastQC. BAM files skip this step."))
@@ -81,6 +81,13 @@ public final class ReportCatalog {
         String name = page.getFileName().toString();
         Path full = page.resolveSibling(name.replaceFirst("^variants_", "sample_"));
         return Files.isRegularFile(full) ? full : page;
+    }
+
+    /** FastQC names its report after the read file, which may end in _1, _R1 or _R1_001. */
+    private Path fastqc(String sample, int read) {
+        Path directory = results.resolve(ReportPaths.FASTQC_DIR).resolve(sample);
+        return Stream.of("_" + read, "_R" + read, "_R" + read + "_001").map(end -> directory.resolve(sample + end + "_fastqc.html"))
+                .filter(Files::isRegularFile).findFirst().orElse(directory.resolve(read == 1 ? ReportPaths.fastqcRead1(sample) : ReportPaths.fastqcRead2(sample)));
     }
 
     private static List<Path> list(Path directory) {

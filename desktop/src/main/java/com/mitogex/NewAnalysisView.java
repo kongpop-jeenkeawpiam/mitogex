@@ -138,30 +138,22 @@ final class NewAnalysisView extends JPanel {
     /** Call each time the page is shown: results may have changed since. */
     void prepare(int existingSamples) {
         attempted = false;
-        done = AnalysisStep.alreadyDone(paths.resultsDir());
+        done = AnalysisStep.alreadyDone(paths.resultsDir(), input);
         this.existingSamples = existingSamples;
         refresh();
     }
 
-    private String resultsNote(boolean quick) {
+    private String resultsNote() {
         if (existingSamples == 0) {
             return "";
         }
-        String text = "Results already has reports for " + count(existingSamples, "sample") + ". This run adds to them and replaces samples with the same name.";
-        boolean trims = quick ? useFastp.isSelected() : selected.contains(AnalysisStep.QUALITY) && runFastp.isSelected();
-        List<String> again = RunPlan.processedAgain(input, trims, !quick && selected.contains(AnalysisStep.SORTING), paths.resultsDir());
-        if (!again.isEmpty()) {
-            text += " Files of " + again.get(0) + (again.size() > 1 ? " and " + (again.size() - 1) + " more" : "")
-                    + " from earlier runs are still there, so the scripts process " + (again.size() > 1 ? "those samples" : "that sample") + " again too, under this project name.";
-        }
-        return text;
+        return "Results already has reports for " + count(existingSamples, "sample") + ". This run adds to them and replaces samples with the same name.";
     }
 
     private List<String> problems(boolean quick, Set<AnalysisStep> running) {
         List<String> problems = new ArrayList<>(RunPlan.problems(project.getText().trim(), input, quick, running, tools()));
-        String stale = RunPlan.staleReads(input, quick, running, tools(), paths.resultsDir());
-        if (!stale.isEmpty()) {
-            problems.add(0, stale);
+        if (paths.appRoot().toString().contains(" ")) {
+            problems.add(0, "Move MitoGEx to a folder whose path has no spaces. The pipeline cannot run from " + paths.appRoot() + ".");
         }
         return problems;
     }
@@ -389,7 +381,8 @@ final class NewAnalysisView extends JPanel {
             sampleModel.addRow(new Object[] {sample.name(), input.kind() == InputFiles.Kind.BAM ? "BAM"
                     : sample.read1() == null ? "Read 1 is missing, not used" : sample.read2() == null ? "Read 2 is missing, not used" : "Read 1 and read 2"});
         }
-        selected = EnumSet.copyOf(AnalysisStep.choosableFor(input.kind()));
+        done = AnalysisStep.alreadyDone(paths.resultsDir(), input);
+        selected = EnumSet.copyOf(AnalysisStep.availableFor(input.kind()));
         refresh();
     }
 
@@ -418,7 +411,7 @@ final class NewAnalysisView extends JPanel {
         boolean bam = kind() == InputFiles.Kind.BAM;
         Set<AnalysisStep> running = quick ? AnalysisStep.availableFor(kind()) : selected;
         List<String> problems = problems(quick, running);
-        message(resultsMessage, resultsNote(quick), false);
+        message(resultsMessage, resultsNote(), false);
 
         useFastp.setEnabled(!bam);
         useFastqc.setEnabled(!bam);
@@ -426,13 +419,13 @@ final class NewAnalysisView extends JPanel {
         rows.forEach((step, row) -> row.update(quick, running));
 
         if (input == null) {
-            message(folderMessage, attempted ? "Choose the folder that holds your sequencing files." : "Paired FASTQ files named sample_1.fastq.gz and sample_2.fastq.gz, or BAM files. You can also drop a folder here.", attempted);
+            message(folderMessage, attempted ? "Choose the folder that holds your sequencing files." : "Paired FASTQ files, such as sample_1.fastq.gz with sample_2.fastq.gz or sample_R1_001 with sample_R2_001, or BAM files. You can also drop a folder here.", attempted);
         } else {
-            String blocking = problems.stream().filter(p -> !p.contains("project") && !p.startsWith("Choose")).findFirst().orElse("");
+            String blocking = problems.stream().filter(p -> !p.contains("the project") && !p.startsWith("Choose")).findFirst().orElse("");
             message(folderMessage, blocking.isEmpty() ? found() : blocking, !blocking.isEmpty());
         }
         String name = project.getText().trim();
-        String nameProblem = problems.stream().filter(p -> p.contains("project")).findFirst().orElse("");
+        String nameProblem = problems.stream().filter(p -> p.contains("the project")).findFirst().orElse("");
         boolean showNameProblem = !nameProblem.isEmpty() && (attempted || !name.isEmpty());
         message(projectMessage, showNameProblem ? nameProblem : "Labels the BAM files and names the tree.", showNameProblem);
         project.putClientProperty(FlatClientProperties.OUTLINE, showNameProblem ? FlatClientProperties.OUTLINE_ERROR : null);
@@ -457,7 +450,7 @@ final class NewAnalysisView extends JPanel {
             text += " " + input.missingPair().size() + " without a pair will not be used.";
         }
         if (!input.unrecognised().isEmpty()) {
-            text += " " + count(input.unrecognised().size(), "read file") + " ignored because the name does not end in _1 or _2, such as " + input.unrecognised().get(0) + ".";
+            text += " " + count(input.unrecognised().size(), "read file") + " ignored because the name does not end in _1, _2, _R1 or _R2, such as " + input.unrecognised().get(0) + ".";
         }
         if (input.complete().size() < 3) {
             text += " A phylogenetic tree needs at least three samples.";
@@ -602,7 +595,7 @@ final class NewAnalysisView extends JPanel {
 
         void update(boolean quick, Set<AnalysisStep> running) {
             on = running.contains(step);
-            boolean available = (quick ? AnalysisStep.availableFor(kind()) : AnalysisStep.choosableFor(kind())).contains(step);
+            boolean available = AnalysisStep.availableFor(kind()).contains(step);
             title.setVisible(quick);
             title.setForeground(on ? Theme.INK : Theme.INK_2);
             box.setVisible(!quick);
@@ -616,7 +609,7 @@ final class NewAnalysisView extends JPanel {
             AnalysisStep needed = step.requires(kind());
             String text;
             if (!available) {
-                text = AnalysisStep.availableFor(kind()).contains(step) ? "With BAM files, this step runs only with recommended settings." : "Not needed for BAM files.";
+                text = "Not needed for BAM files.";
             } else if (!quick && on && needed != null && !running.contains(needed)) {
                 text = step.tool() + ". Starts from the " + needed.title().toLowerCase() + " output already in Results.";
             } else {

@@ -1,7 +1,5 @@
 package com.mitogex;
 
-import java.io.IOException;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -54,36 +52,18 @@ public enum AnalysisStep {
         return kind == InputFiles.Kind.BAM ? EnumSet.range(SORTING, TREE) : EnumSet.allOf(AnalysisStep.class);
     }
 
-    /**
-     * Steps that can be chosen one by one. For BAM input the variant calling script takes its
-     * sample list from an alignment this run did not make, so only the all-in-one pipeline works.
-     */
-    public static Set<AnalysisStep> choosableFor(InputFiles.Kind kind) {
-        return kind == InputFiles.Kind.BAM ? EnumSet.of(SORTING, ALIGNMENT_QUALITY) : EnumSet.allOf(AnalysisStep.class);
-    }
-
-    /** Steps with usable output from an earlier run, so a later step can start from there. */
-    public static Set<AnalysisStep> alreadyDone(Path resultsDir) {
+    /** Steps whose output an earlier run left for every one of these samples, so a later step can start from there. */
+    public static Set<AnalysisStep> alreadyDone(Path resultsDir, InputFiles input) {
         Set<AnalysisStep> done = EnumSet.noneOf(AnalysisStep.class);
+        if (input == null || input.complete().isEmpty()) {
+            return done;
+        }
         for (AnalysisStep step : values()) {
-            if (step.output != null && hasMatch(resultsDir, step.output)) {
+            if (step.output != null && input.complete().stream().allMatch(s -> Files.isRegularFile(resultsDir.resolve(step.output.replace("*", s.name()))))) {
                 done.add(step);
             }
         }
         return done;
-    }
-
-    private static boolean hasMatch(Path resultsDir, String pattern) {
-        int slash = pattern.lastIndexOf('/');
-        Path directory = resultsDir.resolve(pattern.substring(0, slash));
-        if (!Files.isDirectory(directory)) {
-            return false;
-        }
-        try (DirectoryStream<Path> matches = Files.newDirectoryStream(directory, pattern.substring(slash + 1))) {
-            return matches.iterator().hasNext();
-        } catch (IOException e) {
-            return false;
-        }
     }
 
     /** Turns a step on together with everything it still needs. */

@@ -20,10 +20,15 @@ cat <<EOF
 EOF
 [ -f "$BASE_DIR/Results/Fastp/$SAMPLE/$SAMPLE.html" ] &&
     rail_link fastp "Read quality (fastp)" "$SAMPLE read quality (fastp)" "Fastp/$SAMPLE/$SAMPLE.html" "$SAMPLE.html"
+# FastQC names its report after the read file, which may end in _1, _R1 or _R1_001.
 for read in 1 2; do
-    [ -f "$BASE_DIR/Results/FastQC/$SAMPLE/${SAMPLE}_${read}_fastqc.html" ] &&
-        rail_link "fastqc-$read" "Read quality, read $read (FastQC)" "$SAMPLE read $read quality (FastQC)" \
-            "FastQC/$SAMPLE/${SAMPLE}_${read}_fastqc.html" "${SAMPLE}_${read}_fastqc.html"
+    for end in "$read" "R$read" "R${read}_001"; do
+        if [ -f "$BASE_DIR/Results/FastQC/$SAMPLE/${SAMPLE}_${end}_fastqc.html" ]; then
+            rail_link "fastqc-$read" "Read quality, read $read (FastQC)" "$SAMPLE read $read quality (FastQC)" \
+                "FastQC/$SAMPLE/${SAMPLE}_${end}_fastqc.html" "${SAMPLE}_${end}_fastqc.html"
+            break
+        fi
+    done
 done
 rail_link alignment "Alignment quality" "$SAMPLE alignment quality (Qualimap)" \
     "AlignmentQuality/$SAMPLE/qualimapReport.html" "AlignmentQuality/$SAMPLE/qualimapReport.html"

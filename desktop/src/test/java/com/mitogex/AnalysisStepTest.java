@@ -35,10 +35,14 @@ class AnalysisStepTest {
     }
 
     @Test
-    void findsOutputOfEarlierRuns(@TempDir Path results) throws Exception {
+    void earlierOutputCountsOnlyWhenEveryChosenSampleHasIt(@TempDir Path results) throws Exception {
+        InputFiles input = new InputFiles(results, FASTQ, java.util.List.of(new InputFiles.Sample("A", results, results), new InputFiles.Sample("B", results, results)), java.util.List.of());
         Files.createDirectories(results.resolve("Sort_rCRS"));
         Files.createFile(results.resolve("Sort_rCRS/A.sort.bam"));
+        Files.createFile(results.resolve("Sort_rCRS/Other.sort.bam"));
+        assertEquals(Set.of(), alreadyDone(results, input));
 
-        assertEquals(EnumSet.of(SORTING), alreadyDone(results));
+        Files.createFile(results.resolve("Sort_rCRS/B.sort.bam"));
+        assertEquals(EnumSet.of(SORTING), alreadyDone(results, input));
     }
 }
