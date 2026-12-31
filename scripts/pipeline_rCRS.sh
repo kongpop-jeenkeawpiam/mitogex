@@ -1,10 +1,11 @@
 #!/bin/bash
 set -eo pipefail  # Exit script if any command fails
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 echo "Starting the pipeline..."
 
-filename="$1/Software/file_log/all_file_log.txt"
-filename2="$1/Software/file_log/file_log.txt"
 file_long="$1/Software/file_log/file_long.txt"
 qc_fol=$1/Results/FastQC
 rCRS_ref=$1/Software/References/rCRS/rCRS.fasta
@@ -13,11 +14,12 @@ dbSNP_ref=$1/Software/References/dbSNP_b156/GCF_000001405.40.gz
 fasta_check=$1/Software/fasta/
 project_title=${3}
 qc_tool=${4}
-files_dir=${5}
 echo "Project name : ${project_title}"
 echo "`date`"
 
 mkdir -p $1/Results/
+
+load_samples "$1" fastq
 
 echo "Selected QC tool: $qc_tool"
 
@@ -27,45 +29,41 @@ if [ "$qc_tool" == "fastqc" ]; then
     echo "Running FastQC..."
     mkdir -p "$qc_fol"
 
-    # Iterate through .fastq and .fastq.gz files in the selected input directory
-    for p in "$files_dir"/*.fastq "$files_dir"/*.fastq.gz; do
-        if [ -f "$p" ]; then
-            filename=$(basename -- "$p")
-            filename1="${filename%_*}"
-            mkdir -p "$qc_fol/${filename1}"
+    # Iterate through both read files of every sample
+    qc_dirs=()
+    for filename1 in "${SAMPLES[@]}"; do
+        mkdir -p "$qc_fol/${filename1}"
+        qc_dirs+=("$qc_fol/${filename1}")
+        for p in "${READ1[$filename1]}" "${READ2[$filename1]}"; do
             fastqc -t ${2} "$p" --outdir="$qc_fol/${filename1}"
-        fi
+        done
     done
 
     # MultiQC step for FastQC
     mkdir -p "$1/Results/MultiQC/"
-    multiqc "$qc_fol" -f -o "$1/Results/MultiQC/"
+    multiqc "${qc_dirs[@]}" -f -o "$1/Results/MultiQC/"
 fi
 
 
 ##Fastp
-if [ ! -f "$filename2" ]; then
-    echo "Error: Input file list $filename2 not found."
-    exit 1
-fi
 if [ "$qc_tool" == "fastp" ]; then
     echo "Running Fastp..."
     mkdir -p "$1/Results/Fastp/"
 
-    while read p; do
-        counter=$((counter+1))
-        filename=$(basename -- "$p")
-        filename1="${filename%_*}"
+    qc_dirs=()
+    for filename1 in "${SAMPLES[@]}"; do
+        p="${READ1[$filename1]}"
+        file2="${READ2[$filename1]}"
 
         mkdir -p "$1/Results/Fastp/${filename1}"
-        file2="${p/_1/_2}"
-        
+        qc_dirs+=("$1/Results/Fastp/${filename1}")
+
         echo "$p $file2"
         cd "$1/Results/Fastp/${filename1}"
         fastp -i "$p" -I "$file2" -o "${filename1}_1.fastq.gz" -O "${filename1}_2.fastq.gz" \
               -w "${2}" --verbose --html "${filename1}.html" --json "${filename1}.json"
 
-    done < "${filename2}"
+    done
 
     # ✅ Add MultiQC step for Fastp results
     if [ -d "$1/Results/MultiQC/" ]; then
@@ -75,7 +73,7 @@ if [ "$qc_tool" == "fastp" ]; then
         mkdir -p "$1/Results/MultiQC/"
     fi
 
-    multiqc "$1/Results/Fastp/" -f -o "$1/Results/MultiQC/"
+    multiqc "${qc_dirs[@]}" -f -o "$1/Results/MultiQC/"
 fi
 
 
@@ -132,19 +130,17 @@ mkdir -p $1/Results/SAM_rCRS/
 mkdir -p $1/Results/BAM_rCRS/
 mkdir -p $1/Results/Sort_rCRS/
 
-# Loop through Fastp FASTQ files and process them in one step
-if [ "$qc_tool" == "fastp" ]; then
-    input_loop_path="$1/Results/Fastp/*/*_1.fastq.gz"
-else
-    input_loop_path="${files_dir}/*_1.fastq.gz ${files_dir}/*_1.fq.gz"
-fi
-for i in $input_loop_path; do
-    filename=$(basename -- "$i")
-    filename1="${filename%_*}"    # Extract the base name
-    file2=${i//_1/_2}              # Replace _1 with _2 for the pair
+# Loop through the chosen samples, trimmed just now or as they are, and process them in one step
+for filename1 in "${SAMPLES[@]}"; do
+    i="${READ1[$filename1]}"
+    file2="${READ2[$filename1]}"
+    if [ "$qc_tool" == "fastp" ]; then
+        i="$1/Results/Fastp/${filename1}/${filename1}_1.fastq.gz"
+        file2="$1/Results/Fastp/${filename1}/${filename1}_2.fastq.gz"
+    fi
 
     # Perform alignment
-    bwa mem -t ${2} -M -P ${hg38_ref} $i $file2 > $1/Results/SAM_rCRS/${filename1}.sam
+    bwa mem -t ${2} -M -P ${hg38_ref} "$i" "$file2" > $1/Results/SAM_rCRS/${filename1}.sam
 
     # Convert SAM to BAM
     samtools view -@${2} -bS $1/Results/SAM_rCRS/${filename1}.sam > $1/Results/BAM_rCRS/${filename1}.bam
@@ -291,8 +287,9 @@ done
 
 
 # Annotate Variants
-for VCFFile in $1/Results/Main_analysis_pipeline_output/VCF/*.sort.final.split.vcf; do
-filename=$(basename -- "$VCFFile" .sort.final.split.vcf)
+find_results "$1/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for filename in "${FOUND[@]}"; do
+VCFFile="$1/Results/Main_analysis_pipeline_output/VCF/$filename.sort.final.split.vcf"
 if [ -d "$1/Results/ANNOVAR/" ]
 then
     echo "Directory $1/Results/ANNOVAR/ exists."
@@ -301,16 +298,10 @@ else
     mkdir $1/Results/ANNOVAR/
 fi
 cd $1/Results/ANNOVAR
-if [[ "$VCFFile" != *"index"* ]]; then
-        # Your processing commands go here
-        echo "Processing $VCFFile"
-        perl $1/Software/annovar/convert2annovar.pl -format vcf4 -includeinfo ${VCFFile} > ${filename}.avinput
-        perl $1/Software/annovar/table_annovar.pl ${filename}.avinput $1/Software/annovar/humandb -buildver hg38 -out ${filename} -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
-        python $1/Software/scripts/python/extract_heteroplasmy.py ${filename}.hg38_multianno.txt
-        # Add the rest of your commands to process the file
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+    echo "Processing $VCFFile"
+    perl $1/Software/annovar/convert2annovar.pl -format vcf4 -includeinfo ${VCFFile} > ${filename}.avinput
+    perl $1/Software/annovar/table_annovar.pl ${filename}.avinput $1/Software/annovar/humandb -buildver hg38 -out ${filename} -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
+    python $1/Software/scripts/python/extract_heteroplasmy.py ${filename}.hg38_multianno.txt
 done
 
 
@@ -330,9 +321,9 @@ if [ -f "${multi_sample_path_log}" ]; then
 else
     echo "Pass"
 fi
-for i in $1/Results/Main_analysis_pipeline_output/Align/*.sort.realigned.bam; do
-# for i in $1/Results/Sort_rCRS/*.sort.bam; do
-filename=$(basename -- "$i" .sort.realigned.bam)
+find_results "$1/Results/Main_analysis_pipeline_output/Align/" .sort.realigned.bam "realigned BAM file"
+for filename in "${FOUND[@]}"; do
+i="$1/Results/Main_analysis_pipeline_output/Align/$filename.sort.realigned.bam"
 qualimap bamqc -bam  ${i} -nt ${2} -outdir $1/Results/AlignmentQuality/${filename} -outformat html
 echo "${filename}   $1/Results/AlignmentQuality/${filename}" >> ${multi_sample_path_log}
 done
@@ -362,16 +353,12 @@ else
     echo "Directory $1/Results/Haplogroup/ does not exists, Creating Directory..."
     mkdir $1/Results/Haplogroup/
 fi
-for VCFFile in $1/Results/Main_analysis_pipeline_output/VCF/*.sort.final.split.vcf; do
-filename=$(basename -- "$VCFFile" .sort.final.split.vcf)
-if [[ "$VCFFile" != *"index"* ]]; then
-        # Your processing commands go here
-        echo "Haplogroup processing $VCFFile"
-        cd $1/Results/Haplogroup/
-        $1/Software/haplogrep3/haplogrep3 classify --tree=phylotree-fu-rcrs@1.2 --input=${VCFFile} --output=$1/Results/Haplogroup/${filename}.txt --write-fasta --write-qc
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+find_results "$1/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for filename in "${FOUND[@]}"; do
+VCFFile="$1/Results/Main_analysis_pipeline_output/VCF/$filename.sort.final.split.vcf"
+    echo "Haplogroup processing $VCFFile"
+    cd $1/Results/Haplogroup/
+    $1/Software/haplogrep3/haplogrep3 classify --tree=phylotree-fu-rcrs@1.2 --input=${VCFFile} --output=$1/Results/Haplogroup/${filename}.txt --write-fasta --write-qc
 done
 
 cd $1
@@ -383,16 +370,21 @@ else
     echo "Directory $1/Results/Phylogenetic/ does not exists, Creating Directory..."
     mkdir $1/Results/Phylogenetic/
 fi
-# Safely count the number of FASTA files in Haplogroup directory
-num_fasta_files=$(find "$1/Results/Haplogroup/" -maxdepth 1 -type f -name "*.fasta" | wc -l)
+# The tree holds the samples of the chosen folder, not everything in the Haplogroup directory
+fasta_files=()
+for sample in "${SAMPLES[@]}"; do
+    if [ -f "$1/Results/Haplogroup/$sample.fasta" ]; then
+        fasta_files+=("$1/Results/Haplogroup/$sample.fasta")
+    fi
+done
+num_fasta_files=${#fasta_files[@]}
 
 if [ "$num_fasta_files" -lt 3 ]; then
     echo "Error: At least 3 FASTA files are required for phylogenetic analysis, but only $num_fasta_files were found."
     echo "Visualizing..."
-    exit 0  # Exit normally without running IQ-TREE
 else
     # Concatenate all .fasta files into one file
-    cat "$1/Results/Haplogroup/"*.fasta > "$1/Results/Phylogenetic/${project_title}.fasta"
+    cat "${fasta_files[@]}" > "$1/Results/Phylogenetic/${project_title}.fasta"
 
     # Run IQ-TREE2 for phylogenetic analysis
     iqtree2 -s "$1/Results/Phylogenetic/${project_title}.fasta" -m MFP -B 1000 -T AUTO
