@@ -2,13 +2,15 @@
 set -euo pipefail
 shopt -s nullglob
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 echo "Starting the pipeline..."
 
 base_dir="$1"
 threads="${2:-4}"
 project_title="${3:-MitoGEx}"
 
-filename="$base_dir/Software/file_log/all_file_log.txt"
 echo "Project name : ${project_title}"
 date
 
@@ -59,12 +61,9 @@ mkdir -p "$base_dir/Results/BAM_rCRS"
 mkdir -p "$base_dir/Results/Sort_rCRS"
 
 # Loop through BAM files and process them in one step
-while IFS= read -r i; do
-    [ -z "$i" ] && continue
-    [[ "$i" != *.bam ]] && continue
-
-    sample_file=$(basename -- "$i")
-    filename1="${sample_file%.bam}"
+load_samples "$base_dir" bam
+for filename1 in "${SAMPLES[@]}"; do
+    i="${READ1[$filename1]}"
 
     # Sort BAM and add read groups
     java -jar -Xmx8g "$PICARD_PATH" AddOrReplaceReadGroups \
@@ -123,7 +122,7 @@ while IFS= read -r i; do
 EOF
 
     echo "Created JSON file: $output_json"
-done < "$filename"
+done
 
 # Cleanup empty or leftover SAM_rCRS directory
 if [ -d "$base_dir/Results/SAM_rCRS" ] && [ -n "$(ls -A "$base_dir/Results/SAM_rCRS")" ]; then
@@ -192,27 +191,27 @@ done
 
 # Annotate Variants
 mkdir -p "$base_dir/Results/ANNOVAR"
-for VCFFile in "$base_dir/Results/Main_analysis_pipeline_output/VCF"/*.sort.final.split.vcf; do
-    sample_name=$(basename -- "$VCFFile" .sort.final.split.vcf)
+find_results "$base_dir/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for sample_name in "${FOUND[@]}"; do
+    VCFFile="$base_dir/Results/Main_analysis_pipeline_output/VCF/$sample_name.sort.final.split.vcf"
     cd "$base_dir/Results/ANNOVAR"
-    if [[ "$VCFFile" != *"index"* ]]; then
-        echo "Processing $VCFFile"
-        perl "$base_dir/Software/annovar/convert2annovar.pl" -format vcf4 -includeinfo "${VCFFile}" > "${sample_name}.avinput"
-        perl "$base_dir/Software/annovar/table_annovar.pl" "${sample_name}.avinput" "$base_dir/Software/annovar/humandb" -buildver hg38 -out "${sample_name}" -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
-        python "$base_dir/Software/scripts/python/extract_heteroplasmy.py" "${sample_name}.hg38_multianno.txt"
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+    echo "Processing $VCFFile"
+    perl "$base_dir/Software/annovar/convert2annovar.pl" -format vcf4 -includeinfo "${VCFFile}" > "${sample_name}.avinput"
+    perl "$base_dir/Software/annovar/table_annovar.pl" "${sample_name}.avinput" "$base_dir/Software/annovar/humandb" -buildver hg38 -out "${sample_name}" -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
+    python "$base_dir/Software/scripts/python/extract_heteroplasmy.py" "${sample_name}.hg38_multianno.txt"
 done
 
 # Alignment quality assessment
 mkdir -p "$base_dir/Results/AlignmentQuality"
+# The desktop app follows the run by the lines that name a result directory
+echo "Directory $base_dir/Results/AlignmentQuality/ is ready."
 multi_sample_path_log="$base_dir/Results/AlignmentQuality/multi_sample_input.txt"
 rm -f "${multi_sample_path_log}"
 touch "${multi_sample_path_log}"
 
-for i in "$base_dir/Results/Main_analysis_pipeline_output/Align"/*.sort.realigned.bam; do
-    sample_name=$(basename -- "$i" .sort.realigned.bam)
+find_results "$base_dir/Results/Main_analysis_pipeline_output/Align/" .sort.realigned.bam "realigned BAM file"
+for sample_name in "${FOUND[@]}"; do
+    i="$base_dir/Results/Main_analysis_pipeline_output/Align/$sample_name.sort.realigned.bam"
     qualimap bamqc -bam "${i}" -nt "${threads}" -outdir "$base_dir/Results/AlignmentQuality/${sample_name}" -outformat html
     echo "${sample_name}   $base_dir/Results/AlignmentQuality/${sample_name}" >> "${multi_sample_path_log}"
 done
@@ -228,27 +227,32 @@ fi
 
 # Haplogroup Classification
 mkdir -p "$base_dir/Results/Haplogroup"
-for VCFFile in "$base_dir/Results/Main_analysis_pipeline_output/VCF"/*.sort.final.split.vcf; do
-    sample_name=$(basename -- "$VCFFile" .sort.final.split.vcf)
-    if [[ "$VCFFile" != *"index"* ]]; then
-        echo "Haplogroup processing $VCFFile"
-        cd "$base_dir/Results/Haplogroup"
-        "$base_dir/Software/haplogrep3/haplogrep3" classify --tree=phylotree-fu-rcrs@1.2 --input="${VCFFile}" --output="$base_dir/Results/Haplogroup/${sample_name}.txt" --write-fasta --write-qc
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+find_results "$base_dir/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for sample_name in "${FOUND[@]}"; do
+    VCFFile="$base_dir/Results/Main_analysis_pipeline_output/VCF/$sample_name.sort.final.split.vcf"
+    echo "Haplogroup processing $VCFFile"
+    cd "$base_dir/Results/Haplogroup"
+    "$base_dir/Software/haplogrep3/haplogrep3" classify --tree=phylotree-fu-rcrs@1.2 --input="${VCFFile}" --output="$base_dir/Results/Haplogroup/${sample_name}.txt" --write-fasta --write-qc
 done
 
 cd "$base_dir"
 
 # Phylogenetic analysis
 mkdir -p "$base_dir/Results/Phylogenetic"
-num_fasta_files=$(find "$base_dir/Results/Haplogroup" -maxdepth 1 -type f -name "*.fasta" | wc -l)
+echo "Directory $base_dir/Results/Phylogenetic/ is ready."
+# The tree holds the samples of the chosen folder, not everything in the Haplogroup directory
+fasta_files=()
+for sample in "${SAMPLES[@]}"; do
+    if [ -f "$base_dir/Results/Haplogroup/$sample.fasta" ]; then
+        fasta_files+=("$base_dir/Results/Haplogroup/$sample.fasta")
+    fi
+done
+num_fasta_files=${#fasta_files[@]}
 
 if [ "$num_fasta_files" -lt 3 ]; then
     echo "Info: At least 3 FASTA files are required for phylogenetic analysis, but only $num_fasta_files were found. Skipping IQ-TREE 2."
 else
-    cat "$base_dir/Results/Haplogroup"/*.fasta > "$base_dir/Results/Phylogenetic/${project_title}.fasta"
+    cat "${fasta_files[@]}" > "$base_dir/Results/Phylogenetic/${project_title}.fasta"
     iqtree2 -s "$base_dir/Results/Phylogenetic/${project_title}.fasta" -m MFP -B 1000 -T AUTO
 
     contree_path="$base_dir/Results/Phylogenetic/${project_title}.fasta.contree"

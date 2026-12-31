@@ -2,8 +2,11 @@
 set -euo pipefail
 shopt -s nullglob
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 base_dir="$1"
-input_dir="$3"
+input_dir="${3%/}"
 file_log_dir="$base_dir/Software/file_log"
 
 mkdir -p "$file_log_dir"
@@ -21,18 +24,12 @@ for file1 in "$input_dir"/*; do
         else
             echo "Not a valid file type: $file1"
         fi
-    fi
-done
-
-for file2 in "$input_dir"/*_1*.gz "$input_dir"/*_1*.fastq "$input_dir"/*_1*.fq; do
-    if [[ -f "$file2" ]]; then
-        echo "$file2" >> "$file_log_dir/file_log.txt"
-        echo "$file2" >> "$file_log_dir/file_log_R1.txt"
-    fi
-done
-
-for file4 in "$input_dir"/*_2*.gz "$input_dir"/*_2*.fastq "$input_dir"/*_2*.fq; do
-    if [[ -f "$file4" ]]; then
-        echo "$file4" >> "$file_log_dir/file_log_R2.txt"
+        case "$(read_number "$file1")" in
+            1)
+                echo "$file1" >> "$file_log_dir/file_log.txt"
+                echo "$file1" >> "$file_log_dir/file_log_R1.txt"
+                ;;
+            2) echo "$file1" >> "$file_log_dir/file_log_R2.txt" ;;
+        esac
     fi
 done

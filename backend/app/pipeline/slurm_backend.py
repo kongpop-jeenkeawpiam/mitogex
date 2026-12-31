@@ -236,11 +236,10 @@ class SlurmBackend:
             if eff.enable_fastp:
                 lines.extend([
                     'mkdir -p "$PROJECT_DIR/Results/Fastp" "$PROJECT_DIR/Results/MultiQC"',
-                    'for r1 in "$UPLOADS_DIR"/*_1.fastq.gz "$UPLOADS_DIR"/*_1.fastq "$UPLOADS_DIR"/*_1.fq.gz "$UPLOADS_DIR"/*_R1.fastq.gz; do',
-                    '  [ -f "$r1" ] || continue',
-                    '  r2="${r1/_1./_2.}"; r2="${r2/_R1./_R2.}"',
-                    '  [ -f "$r2" ] || continue',
-                    '  base="$(basename "$r1")"; sample="${base%%_*}"',
+                    '. "$PROJECT_DIR/Software/scripts/samples.sh"',
+                    'load_samples "$PROJECT_DIR" fastq',
+                    'for sample in "${SAMPLES[@]}"; do',
+                    '  r1="${READ1[$sample]}"; r2="${READ2[$sample]}"',
                     '  mkdir -p "$PROJECT_DIR/Results/Fastp/$sample"',
                     f'  fastp -i "$r1" -I "$r2" -o "$PROJECT_DIR/Results/Fastp/$sample/${{sample}}_1.fastq.gz" '
                     f'-O "$PROJECT_DIR/Results/Fastp/$sample/${{sample}}_2.fastq.gz" '
