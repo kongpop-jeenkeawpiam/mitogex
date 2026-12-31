@@ -17,10 +17,15 @@ if [ -f "$TREE_FILE" ] && command -v yq >/dev/null 2>&1; then
         awk -F'[,=]' 'NF == 3 { printf "%s[\"%s\",\"%s\",%s]", (n++ ? "," : ""), $1, $2, $3 + 0 }')
 fi
 
-# field <file> <line> <column>: one value from a quoted, tab-separated Haplogrep file.
-# Splits on quote-tab-quote, because the messages in the quality file hold tabs of their own.
-field() {
-    awk -F'"\t"' -v line="$2" -v column="$3" 'NR == line { gsub(/["\r]/, "", $column); print $column }' "$1" 2>/dev/null
+# result <haplogrep file> <qc file>: what the page shows of one sample, from the second line of
+# both quoted, tab-separated files. Splits on quote-tab-quote, because the messages in the quality
+# file hold tabs of their own. Separated by \037 because read would join empty fields at a tab.
+result() {
+    awk -F'"\t"' 'FNR == 2 {
+            for (i = 1; i <= NF; i++) gsub(/["\r]/, "", $i)
+            if (FILENAME == ARGV[1]) { name = $2; quality = $4; range = $5 } else { missing = $5; private = $6 }
+        }
+        END { OFS = "\037"; print name, quality, sprintf("%.4f", quality * 100), range, missing, private }' "$@" 2>/dev/null
 }
 
 ROWS=""
@@ -29,14 +34,12 @@ printf 'Sample_Name\tHaplogroup\tQuality\tCoverage\tMissing_Mutations\tGlobal_Pr
 dash='<span class="none">–</span>'
 for FILE in "$TARGET_DIR"/*.txt; do
     [[ "$FILE" == *.qc.txt ]] && continue
-    SAMPLE=$(basename "$FILE" .txt)
-    HAPLOGROUP=$(field "$FILE" 2 2)
-    QUALITY=$(field "$FILE" 2 4)
-    RANGE=$(field "$FILE" 2 5)
+    SAMPLE=${FILE##*/}
+    SAMPLE=${SAMPLE%.txt}
+    QC="$TARGET_DIR/$SAMPLE.qc.txt"
+    [ -f "$QC" ] || QC=/dev/null
+    IFS=$'\037' read -r HAPLOGROUP QUALITY PERCENT RANGE MISSING PRIVATE < <(result "$FILE" "$QC")
     RANGE=${RANGE#1-}
-    MISSING=$(field "$TARGET_DIR/$SAMPLE.qc.txt" 2 5)
-    PRIVATE=$(field "$TARGET_DIR/$SAMPLE.qc.txt" 2 6)
-    PERCENT=$(awk -v q="${QUALITY:-0}" 'BEGIN { printf "%.4f", q * 100 }')
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$SAMPLE" "$HAPLOGROUP" "$PERCENT" "$RANGE" "$MISSING" "$PRIVATE" >> "$OUTPUT_FILE"
     [ -n "$HAPLOGROUP" ] && SAMPLES_JSON+="${SAMPLES_JSON:+,}$(json_text "$HAPLOGROUP")"
     show() { if [ -n "$1" ]; then html_text "$1"; else printf '%s' "$dash"; fi; }

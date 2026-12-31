@@ -35,6 +35,7 @@ public class MitoGEx {
 //            System.exit(0);
         }
 
+        WebPane.preload();
         Theme.install();
         SwingUtilities.invokeLater(() -> {
             JWindow splash = showSplashScreen();
