@@ -1,10 +1,11 @@
 #!/bin/bash
 set -eo pipefail  # Exit script if any command fails
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 echo "Starting the pipeline..."
 
-filename="$1/Software/file_log/all_file_log.txt"
-filename2="$1/Software/file_log/file_log.txt"
 file_long="$1/Software/file_log/file_long.txt"
 qc_fol=$1/Results/FastQC
 rCRS_ref=$1/Software/References/rCRS/rCRS.fasta
@@ -67,15 +68,13 @@ mkdir -p $1/Results/BAM_rCRS/
 mkdir -p $1/Results/Sort_rCRS/
 
 # Loop through BAM files and process them in one step
-while IFS= read -r i; do
-
-    filename=$(basename -- "$i")
-    filename1="${filename}"    # Extract the base name
-
+load_samples "$1" bam
+for filename1 in "${SAMPLES[@]}"; do
+    i="${READ1[$filename1]}"
 
     # Sort BAM and add read groups
     java -jar -Xmx8g $1/Software/picard/picard.jar AddOrReplaceReadGroups \
-    I=$i \
+    I="$i" \
     O=$1/Results/Sort_rCRS/${filename1}.sort.bam \
     SORT_ORDER=coordinate \
     RGID=${project_title} \
@@ -89,7 +88,7 @@ while IFS= read -r i; do
     samtools index -@${2} $1/Results/Sort_rCRS/${filename1}.sort.bam
 
     # Create JSON configuration for the pipeline
-    bam_file="/home/tmrc/mtdna-server-2/${filename1}"
+    bam_file="$1/Results/Sort_rCRS/${filename1}.sort.bam"
     bam_index="${bam_file}.bai"
     output_json="${OUTPUT_JSON_DIR}/${filename1}_inputs.json"
 
@@ -131,7 +130,7 @@ while IFS= read -r i; do
 EOF
 
     echo "Created JSON file: $output_json"
-done < "$filename"
+done
 
 # Check if files exist in $1/Results/SAM_rCRS directory and remove them
 if [ "$(ls -A $1/Results/SAM_rCRS)" ]; then
@@ -211,8 +210,9 @@ done
 
 
 # Annotate Variants
-for VCFFile in $1/Results/Main_analysis_pipeline_output/VCF/*.sort.final.split.vcf; do
-filename=$(basename -- "$VCFFile" .sort.final.split.vcf)
+find_results "$1/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for filename in "${FOUND[@]}"; do
+VCFFile="$1/Results/Main_analysis_pipeline_output/VCF/$filename.sort.final.split.vcf"
 if [ -d "$1/Results/ANNOVAR/" ]
 then
     echo "Directory $1/Results/ANNOVAR/ exists."
@@ -221,15 +221,10 @@ else
     mkdir $1/Results/ANNOVAR/
 fi
 cd $1/Results/ANNOVAR
-if [[ "$VCFFile" != *"index"* ]]; then
-        # Your processing commands go here
-        echo "Processing $VCFFile"
-        perl $1/Software/annovar/convert2annovar.pl -format vcf4 -includeinfo ${VCFFile} > ${filename}.avinput
-        perl $1/Software/annovar/table_annovar.pl ${filename}.avinput $1/Software/annovar/humandb -buildver hg38 -out ${filename} -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
-        python $1/Software/scripts/python/extract_heteroplasmy.py ${filename}.hg38_multianno.txt
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+    echo "Processing $VCFFile"
+    perl $1/Software/annovar/convert2annovar.pl -format vcf4 -includeinfo ${VCFFile} > ${filename}.avinput
+    perl $1/Software/annovar/table_annovar.pl ${filename}.avinput $1/Software/annovar/humandb -buildver hg38 -out ${filename} -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
+    python $1/Software/scripts/python/extract_heteroplasmy.py ${filename}.hg38_multianno.txt
 done
 
 
@@ -249,9 +244,9 @@ if [ -f "${multi_sample_path_log}" ]; then
 else
     echo "Pass"
 fi
-for i in $1/Results/Main_analysis_pipeline_output/Align/*.sort.realigned.bam; do
-# for i in $1/Results/Sort_rCRS/*.sort.bam; do
-filename=$(basename -- "$i" .sort.realigned.bam)
+find_results "$1/Results/Main_analysis_pipeline_output/Align/" .sort.realigned.bam "realigned BAM file"
+for filename in "${FOUND[@]}"; do
+i="$1/Results/Main_analysis_pipeline_output/Align/$filename.sort.realigned.bam"
 qualimap bamqc -bam  ${i} -nt ${2} -outdir $1/Results/AlignmentQuality/${filename} -outformat html
 echo "${filename}   $1/Results/AlignmentQuality/${filename}" >> ${multi_sample_path_log}
 done
@@ -281,16 +276,12 @@ else
     echo "Directory $1/Results/Haplogroup/ does not exists, Creating Directory..."
     mkdir $1/Results/Haplogroup/
 fi
-for VCFFile in $1/Results/Main_analysis_pipeline_output/VCF/*.sort.final.split.vcf; do
-filename=$(basename -- "$VCFFile" .sort.final.split.vcf)
-if [[ "$VCFFile" != *"index"* ]]; then
-        # Your processing commands go here
-        echo "Haplogroup processing $VCFFile"
-        cd $1/Results/Haplogroup/
-        $1/Software/haplogrep3/haplogrep3 classify --tree=phylotree-fu-rcrs@1.2 --input=${VCFFile} --output=$1/Results/Haplogroup/${filename}.txt --write-fasta --write-qc
-    else
-        echo "Skipping $VCFFile (contains 'index')"
-    fi
+find_results "$1/Results/Main_analysis_pipeline_output/VCF/" .sort.final.split.vcf "variant calls"
+for filename in "${FOUND[@]}"; do
+VCFFile="$1/Results/Main_analysis_pipeline_output/VCF/$filename.sort.final.split.vcf"
+    echo "Haplogroup processing $VCFFile"
+    cd $1/Results/Haplogroup/
+    $1/Software/haplogrep3/haplogrep3 classify --tree=phylotree-fu-rcrs@1.2 --input=${VCFFile} --output=$1/Results/Haplogroup/${filename}.txt --write-fasta --write-qc
 done
 
 cd $1
@@ -302,16 +293,21 @@ else
     echo "Directory $1/Results/Phylogenetic/ does not exists, Creating Directory..."
     mkdir $1/Results/Phylogenetic/
 fi
-# Safely count the number of FASTA files in Haplogroup directory
-num_fasta_files=$(find "$1/Results/Haplogroup/" -maxdepth 1 -type f -name "*.fasta" | wc -l)
+# The tree holds the samples of the chosen folder, not everything in the Haplogroup directory
+fasta_files=()
+for sample in "${SAMPLES[@]}"; do
+    if [ -f "$1/Results/Haplogroup/$sample.fasta" ]; then
+        fasta_files+=("$1/Results/Haplogroup/$sample.fasta")
+    fi
+done
+num_fasta_files=${#fasta_files[@]}
 
 if [ "$num_fasta_files" -lt 3 ]; then
     echo "Error: At least 3 FASTA files are required for phylogenetic analysis, but only $num_fasta_files were found."
     echo "Visualizing..."
-    exit 0  # Exit normally without running IQ-TREE
 else
     # Concatenate all .fasta files into one file
-    cat "$1/Results/Haplogroup/"*.fasta > "$1/Results/Phylogenetic/${project_title}.fasta"
+    cat "${fasta_files[@]}" > "$1/Results/Phylogenetic/${project_title}.fasta"
 
     # Run IQ-TREE2 for phylogenetic analysis
     iqtree2 -s "$1/Results/Phylogenetic/${project_title}.fasta" -m MFP -B 1000 -T AUTO

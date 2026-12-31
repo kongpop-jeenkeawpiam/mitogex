@@ -1,6 +1,12 @@
 #!/bin/bash
 set -e  # Exit script if any command fails
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
+load_samples "$1"
+find_results "$1/Results/Sort_rCRS/" .sort.bam "sorted BAM file"
+
 # Define necessary directories and constants for the pipeline
 INPUT_DIR="${1}/Results/Sort_rCRS"
 OUTPUT_JSON_DIR="$1/Software/file_log/json"
@@ -52,11 +58,8 @@ mkdir -p $1/Results/SAM_rCRS/
 mkdir -p $1/Results/BAM_rCRS/
 mkdir -p $1/Results/Sort_rCRS/
 
-# Loop through Fastp FASTQ files and process them in one step
-for i in $1/Results/BAM_rCRS/*.bam; do
-    filename=$(basename "$i" .bam)
-    filename1="${filename%%_*}"    # Extract the base name
-
+# Loop through the sorted BAM files of the chosen samples
+for filename1 in "${FOUND[@]}"; do
     # Create JSON configuration for the pipeline
     bam_file="$1/Results/Sort_rCRS/${filename1}.sort.bam"
     bam_index="${bam_file}.bai"
