@@ -15,11 +15,10 @@ base_dir="$1"
 threads="${2:-4}"
 min_score="${4:-30}"
 
-sam_dir="$base_dir/Results/SAM_rCRS"
 bam_dir="$base_dir/Results/BAM_rCRS"
 hg38_ref="$base_dir/Software/References/hg38/Homo_sapiens_assembly38.fasta"
 
-mkdir -p "$sam_dir" "$bam_dir"
+mkdir -p "$bam_dir"
 
 load_samples "$base_dir" fastq
 use_trimmed_reads "$base_dir"
@@ -30,12 +29,12 @@ for filename1 in "${SAMPLES[@]}"; do
 
     echo "[INFO] Processing sample: $filename1"
 
-    # Run BWA MEM
-    bwa mem -t "$threads" -T "$min_score" -M -P "$hg38_ref" "$i" "$file2" > "$sam_dir/${filename1}.sam"
+    # Later steps take any .bam file in this folder, so an unfinished one has another name and is removed on exit
+    partial="$bam_dir/${filename1}.bam.partial"
+    trap 'rm -f "$partial"' EXIT
 
-    # Convert SAM to BAM
-    samtools view -@"$threads" -bS "$sam_dir/${filename1}.sam" > "$bam_dir/${filename1}.bam"
-
-    # Cleanup SAM
-    rm -f "$sam_dir/${filename1}.sam"
+    # Run BWA MEM and write its output as BAM
+    bwa mem -t "$threads" -T "$min_score" -M -P "$hg38_ref" "$i" "$file2" |
+        samtools view -@"$threads" -b - > "$partial"
+    mv -f "$partial" "$bam_dir/${filename1}.bam"
 done

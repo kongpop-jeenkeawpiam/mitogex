@@ -488,6 +488,38 @@ def test_a_step_with_nothing_to_read_fails_and_says_why(pipeline: Pipeline) -> N
         assert "[ERROR]" in pipeline.output and "patient_01" in pipeline.output, pipeline.output
 
 
+@pytest.mark.parametrize("script", [("align_rCRS.sh", 4, "reads", 30), ("pipeline_rCRS.sh", 4, "demo", "none", "reads")])
+@pytest.mark.parametrize("broken", ["bwa", "samtools"])
+def test_failed_alignment_leaves_no_bam_file(pipeline: Pipeline, script: tuple[object, ...], broken: str) -> None:
+    """Later steps take any .bam file in BAM_rCRS, so a truncated one must never be there."""
+    reads(pipeline.input, "patient_01")
+    pipeline.choose(pipeline.input)
+    tools = {"bwa": "echo '[M::process] read 2 sequences' >&2; echo record", "samtools": "cat"}
+    for tool, body in tools.items():
+        (pipeline.tmp / "bin" / tool).write_text(f"#!/bin/bash\n{body}\nexit {3 if tool == broken else 0}\n")
+
+    assert pipeline.script(*script) == 3
+
+    # StageTracker.java shows the alignment stage by this line.
+    assert re.search(r"^\[M::process", pipeline.output, re.MULTILINE)
+    assert list((pipeline.root / "Results" / "BAM_rCRS").iterdir()) == []
+
+
+def test_alignment_streams_into_the_bam_file(pipeline: Pipeline) -> None:
+    reads(pipeline.input, "patient_01", "patient_02")
+    pipeline.choose(pipeline.input)
+    (pipeline.tmp / "bin" / "bwa").write_text('#!/bin/bash\necho "record of ${!#}"\n')
+    (pipeline.tmp / "bin" / "samtools").write_text("#!/bin/bash\ncat\n")
+
+    pipeline.run("align_rCRS.sh", 4, pipeline.input, 30)
+
+    results = pipeline.root / "Results"
+    assert {file.name: file.read_text() for file in (results / "BAM_rCRS").iterdir()} == {
+        f"{sample}.bam": f"record of {pipeline.input / sample}_2.fastq.gz\n" for sample in ("patient_01", "patient_02")
+    }
+    assert list(results.rglob("*.sam")) == []
+
+
 def assert_stages_visible(output: str) -> None:
     """StageTracker.java follows a recommended run by these lines, in this order."""
     stages = [
