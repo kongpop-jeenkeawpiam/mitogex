@@ -1,0 +1,107 @@
+package com.mitogex;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Runs the report scripts on a two-line result and reads the pages they print. */
+class ReportPagesTest {
+    private static final Path WEB = Path.of("scripts/Web").toAbsolutePath();
+    @TempDir
+    Path root;
+
+    @BeforeEach
+    void result() throws IOException {
+        String[] columns = columns();
+        String[] first = row(columns);
+        set(columns, first, "Start", "3243", "End", "3243", "Ref", "A", "Alt", "G", "Gene_symbol", "MT-TL1", "HeteroplasmyLevels", "0.3124",
+                "MITOMAP_Disease_Clinical_info", "MELAS <b> & \"more\"", "MITOMAP_Disease_Status", "Cfrm", "VCF_Filter", "PASS",
+                "MITOMAP_General_GenBank_Curated_refs", "123; 456;N/A", "SIFT", "deleterious");
+        String[] second = row(columns);
+        // Empty fields in the middle of a row must not pull later columns to the left.
+        set(columns, second, "Start", "73", "End", "73", "Ref", "A", "Alt", "G", "Gene_symbol", "", "Molecule_type", "", "Extended_annotation", "",
+                "HeteroplasmyLevels", "1.0", "VCF_Filter", "weak_evidence;strand_bias");
+        Path annovar = Files.createDirectories(root.resolve("Results/ANNOVAR"));
+        String table = String.join("\t", columns) + "\n" + String.join("\t", first) + "\n" + String.join("\t", second) + "\n";
+        Files.writeString(annovar.resolve("S1.hg38_multianno_clean.txt"), table);
+        Files.writeString(annovar.resolve("S1.hg38_multianno.txt"), table);
+    }
+
+    private static String[] columns() throws IOException {
+        Matcher names = Pattern.compile("^ {8}\"(.*?) ?\"", Pattern.MULTILINE).matcher(Files.readString(WEB.resolve("variants.awk")).split("function html")[0]);
+        StringBuilder all = new StringBuilder();
+        while (names.find()) {
+            all.append(names.group(1)).append(' ');
+        }
+        return all.toString().trim().split(" ");
+    }
+
+    private static String[] row(String[] columns) {
+        String[] row = new String[columns.length];
+        Arrays.fill(row, ".");
+        return row;
+    }
+
+    private static void set(String[] columns, String[] row, String... pairs) {
+        for (int i = 0; i < pairs.length; i += 2) {
+            row[Arrays.asList(columns).indexOf(pairs[i])] = pairs[i + 1];
+        }
+    }
+
+    private String page(String script, String... arguments) throws Exception {
+        List<String> command = new java.util.ArrayList<>(List.of("bash", WEB.resolve(script).toString(), root.toString()));
+        command.addAll(List.of(arguments));
+        Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        String html = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, process.waitFor());
+        return html;
+    }
+
+    @Test
+    void variantRowsKeepTheirColumnsAndEscapeText() throws Exception {
+        String html = page("web_variants.sh", "S1");
+
+        assertTrue(html.contains("MELAS &lt;b&gt; &amp; &quot;more&quot;"));
+        assertTrue(html.contains("MELAS \\u003cb> & \\\"more\\\""));
+        assertFalse(html.contains("MELAS <b>"));
+        assertTrue(html.contains(">0.312<"));
+        Matcher second = Pattern.compile("<tr data-i=\"1\" data-pass=\"0\".*").matcher(html);
+        assertTrue(second.find());
+        assertTrue(second.group().contains(">D-loop<"));
+        assertTrue(second.group().contains(">weak evidence, strand bias<"));
+        assertTrue(second.group().contains(">1.000<"));
+    }
+
+    @Test
+    void pagesNeedNoNetwork() throws Exception {
+        for (String html : List.of(page("web_variants.sh", "S1"), page("web_sample.sh", "S1"), page("web_index.sh"), page("web_tree.sh", "demo", "missing.contree"))) {
+            assertFalse(Pattern.compile("(?:src|href)=\"https?://[^\"]*\\.(?:js|css)\"|url\\(https?:").matcher(html).find());
+            assertTrue(html.trim().endsWith("</html>"));
+        }
+    }
+
+    @Test
+    void indexCountsVariantsWithoutTheHeader() throws Exception {
+        String html = page("web_index.sh");
+
+        assertTrue(html.contains("<td class=\"num\" data-l=\"Variants\">2</td>"));
+        assertTrue(html.contains("<td class=\"num\" data-l=\"MITOMAP confirmed\">1</td>"));
+        assertTrue(html.contains("\"S1\":[[3243,1],[73,0]]"));
+    }
+
+    @Test
+    void aSampleWithoutResultsSaysWhatToDo() throws Exception {
+        assertTrue(page("web_variants.sh", "S2").contains("No annotated variants for S2"));
+    }
+}

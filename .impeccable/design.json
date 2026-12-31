@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T04:15:21Z",
+  "title": "Design System: MitoGEx",
+  "extensions": {
+    "colorMeta": {
+      "blue": {
+        "role": "primary",
+        "displayName": "Route Blue",
+        "canonical": "#355bf1",
+        "tonalRamp": [
+          "oklch(15% 0.103 267)",
+          "oklch(27% 0.160 267)",
+          "oklch(39% 0.217 267)",
+          "oklch(50% 0.228 267)",
+          "oklch(62% 0.205 267)",
+          "oklch(73% 0.148 267)",
+          "oklch(84% 0.091 267)",
+          "oklch(95% 0.034 267)"
+        ]
+      },
+      "blue-deep": {
+        "role": "primary",
+        "displayName": "Deep Route Blue",
+        "canonical": "#2443c4",
+        "tonalRamp": [
+          "oklch(15% 0.091 267)",
+          "oklch(27% 0.142 267)",
+          "oklch(39% 0.193 267)",
+          "oklch(50% 0.203 267)",
+          "oklch(62% 0.183 267)",
+          "oklch(73% 0.132 267)",
+          "oklch(84% 0.081 267)",
+          "oklch(95% 0.030 267)"
+        ]
+      },
+      "nd": {
+        "role": "secondary",
+        "displayName": "Complex I Blue",
+        "canonical": "#355bf1",
+        "tonalRamp": [
+          "oklch(15% 0.103 267)",
+          "oklch(27% 0.160 267)",
+          "oklch(39% 0.217 267)",
+          "oklch(50% 0.228 267)",
+          "oklch(62% 0.205 267)",
+          "oklch(73% 0.148 267)",
+          "oklch(84% 0.091 267)",
+          "oklch(95% 0.034 267)"
+        ]
+      },
+      "co": {
+        "role": "secondary",
+        "displayName": "Complex IV Green",
+        "canonical": "#0b8a6a",
+        "tonalRamp": [
+          "oklch(15% 0.050 169)",
+          "oklch(27% 0.078 169)",
+          "oklch(39% 0.105 169)",
+          "oklch(50% 0.111 169)",
+          "oklch(62% 0.100 169)",
+          "oklch(73% 0.072 169)",
+          "oklch(84% 0.044 169)",
+          "oklch(95% 0.017 169)"
+        ]
+      },
+      "atp": {
+        "role": "secondary",
+        "displayName": "Complex V Orange",
+        "canonical": "#c97a00",
+        "tonalRamp": [
+          "oklch(15% 0.065 66)",
+          "oklch(27% 0.101 66)",
+          "oklch(39% 0.137 66)",
+          "oklch(50% 0.145 66)",
+          "oklch(62% 0.130 66)",
+          "oklch(73% 0.094 66)",
+          "oklch(84% 0.058 66)",
+          "oklch(95% 0.022 66)"
+        ]
+      },
+      "cyb": {
+        "role": "secondary",
+        "displayName": "Complex III Magenta",
+        "canonical": "#d6336c",
+        "tonalRamp": [
+          "oklch(15% 0.090 5)",
+          "oklch(27% 0.141 5)",
+          "oklch(39% 0.191 5)",
+          "oklch(50% 0.201 5)",
+          "oklch(62% 0.181 5)",
+          "oklch(73% 0.131 5)",
+          "oklch(84% 0.080 5)",
+          "oklch(95% 0.030 5)"
+        ]
+      },
+      "rna": {
+        "role": "secondary",
+        "displayName": "Ribosomal Violet",
+        "canonical": "#7a5ae0",
+        "tonalRamp": [
+          "oklch(15% 0.088 290)",
+          "oklch(27% 0.136 290)",
+          "oklch(39% 0.185 290)",
+          "oklch(50% 0.195 290)",
+          "oklch(62% 0.175 290)",
+          "oklch(73% 0.127 290)",
+          "oklch(84% 0.078 290)",
+          "oklch(95% 0.029 290)"
+        ]
+      },
+      "plain": {
+        "role": "secondary",
+        "displayName": "Slate",
+        "canonical": "#7583a8",
+        "tonalRamp": [
+          "oklch(15% 0.026 269)",
+          "oklch(27% 0.041 269)",
+          "oklch(39% 0.056 269)",
+          "oklch(50% 0.059 269)",
+          "oklch(62% 0.053 269)",
+          "oklch(73% 0.038 269)",
+          "oklch(84% 0.023 269)",
+          "oklch(95% 0.009 269)"
+        ]
+      },
+      "harm": {
+        "role": "tertiary",
+        "displayName": "Harm Red",
+        "canonical": "#b3202c",
+        "tonalRamp": [
+          "oklch(15% 0.081 23)",
+          "oklch(27% 0.127 23)",
+          "oklch(39% 0.172 23)",
+          "oklch(50% 0.181 23)",
+          "oklch(62% 0.163 23)",
+          "oklch(73% 0.118 23)",
+          "oklch(84% 0.072 23)",
+          "oklch(95% 0.027 23)"
+        ]
+      },
+      "mid": {
+        "role": "tertiary",
+        "displayName": "Middle Amber",
+        "canonical": "#a65300",
+        "tonalRamp": [
+          "oklch(15% 0.060 54)",
+          "oklch(27% 0.093 54)",
+          "oklch(39% 0.127 54)",
+          "oklch(50% 0.133 54)",
+          "oklch(62% 0.120 54)",
+          "oklch(73% 0.087 54)",
+          "oklch(84% 0.053 54)",
+          "oklch(95% 0.020 54)"
+        ]
+      },
+      "unsure": {
+        "role": "tertiary",
+        "displayName": "Unsure Olive",
+        "canonical": "#7a6400",
+        "tonalRamp": [
+          "oklch(15% 0.047 94)",
+          "oklch(27% 0.073 94)",
+          "oklch(39% 0.099 94)",
+          "oklch(50% 0.105 94)",
+          "oklch(62% 0.094 94)",
+          "oklch(73% 0.068 94)",
+          "oklch(84% 0.042 94)",
+          "oklch(95% 0.016 94)"
+        ]
+      },
+      "benign": {
+        "role": "tertiary",
+        "displayName": "Benign Green",
+        "canonical": "#0b7358",
+        "tonalRamp": [
+          "oklch(15% 0.043 169)",
+          "oklch(27% 0.068 169)",
+          "oklch(39% 0.092 169)",
+          "oklch(50% 0.096 169)",
+          "oklch(62% 0.087 169)",
+          "oklch(73% 0.063 169)",
+          "oklch(84% 0.039 169)",
+          "oklch(95% 0.014 169)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "#14245c",
+        "tonalRamp": [
+          "oklch(15% 0.046 267)",
+          "oklch(27% 0.072 267)",
+          "oklch(39% 0.097 267)",
+          "oklch(50% 0.102 267)",
+          "oklch(62% 0.092 267)",
+          "oklch(73% 0.067 267)",
+          "oklch(84% 0.041 267)",
+          "oklch(95% 0.015 267)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Quiet Ink",
+        "canonical": "#465383",
+        "tonalRamp": [
+          "oklch(15% 0.036 271)",
+          "oklch(27% 0.056 271)",
+          "oklch(39% 0.076 271)",
+          "oklch(50% 0.080 271)",
+          "oklch(62% 0.072 271)",
+          "oklch(73% 0.052 271)",
+          "oklch(84% 0.032 271)",
+          "oklch(95% 0.012 271)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(39% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(62% 0.000 0)",
+          "oklch(73% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "#edf1fd",
+        "tonalRamp": [
+          "oklch(15% 0.007 271)",
+          "oklch(27% 0.012 271)",
+          "oklch(39% 0.016 271)",
+          "oklch(50% 0.017 271)",
+          "oklch(62% 0.015 271)",
+          "oklch(73% 0.011 271)",
+          "oklch(84% 0.007 271)",
+          "oklch(95% 0.002 271)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#dde4f5",
+        "tonalRamp": [
+          "oklch(15% 0.011 268)",
+          "oklch(27% 0.017 268)",
+          "oklch(39% 0.023 268)",
+          "oklch(50% 0.024 268)",
+          "oklch(62% 0.022 268)",
+          "oklch(73% 0.016 268)",
+          "oklch(84% 0.010 268)",
+          "oklch(95% 0.004 268)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#7888b8",
+        "tonalRamp": [
+          "oklch(15% 0.034 270)",
+          "oklch(27% 0.052 270)",
+          "oklch(39% 0.071 270)",
+          "oklch(50% 0.075 270)",
+          "oklch(62% 0.067 270)",
+          "oklch(73% 0.049 270)",
+          "oklch(84% 0.030 270)",
+          "oklch(95% 0.011 270)"
+        ]
+      },
+      "rail-muted": {
+        "role": "neutral",
+        "displayName": "Rail Mist",
+        "canonical": "#f0f3ff",
+        "tonalRamp": [
+          "oklch(15% 0.007 275)",
+          "oklch(27% 0.011 275)",
+          "oklch(39% 0.016 275)",
+          "oklch(50% 0.016 275)",
+          "oklch(62% 0.015 275)",
+          "oklch(73% 0.011 275)",
+          "oklch(84% 0.007 275)",
+          "oklch(95% 0.002 275)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Sample or page name, one per screen."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sections in a report."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Groups inside an open row."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables and text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Fact names and notes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 10px 24px -8px rgb(20 36 92 / .3)",
+        "purpose": "Open Columns or Export menu only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "State changes at .15s, expand icon at .2s. Off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "rail-collapse",
+        "value": "900px"
+      },
+      {
+        "name": "table-scroll (work container)",
+        "value": "880px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Run line",
+      "kind": "custom",
+      "description": "Steps of a run: done, running, waiting.",
+      "html": "<svg class=\"ds-run\" width=\"230\" height=\"236\" viewBox=\"0 0 230 236\" role=\"img\" aria-label=\"Analysis steps\"><path d=\"M20 30V146\" stroke=\"#355bf1\" stroke-width=\"7\"/><path d=\"M20 146V204\" stroke=\"#c3cff5\" stroke-width=\"7\"/><circle cx=\"20\" cy=\"30\" r=\"10\" fill=\"#355bf1\" stroke=\"#355bf1\" stroke-width=\"4\"/><path d=\"M15.5 30l3.5 4 6-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text class=\"ds-rn\" x=\"48\" y=\"29\">Quality control</text><text class=\"ds-rs\" x=\"48\" y=\"46\">Done</text><circle cx=\"20\" cy=\"88\" r=\"10\" fill=\"#355bf1\" stroke=\"#355bf1\" stroke-width=\"4\"/><path d=\"M15.5 88l3.5 4 6-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text class=\"ds-rn\" x=\"48\" y=\"87\">Alignment</text><text class=\"ds-rs\" x=\"48\" y=\"104\">Done</text><circle cx=\"20\" cy=\"146\" r=\"12.5\" fill=\"#fff\" stroke=\"#355bf1\" stroke-width=\"4\"/><circle cx=\"20\" cy=\"146\" r=\"4.75\" fill=\"#355bf1\"/><text class=\"ds-rn\" x=\"48\" y=\"145\">Variant calling</text><text class=\"ds-rs\" x=\"48\" y=\"162\">Running</text><circle cx=\"20\" cy=\"204\" r=\"10\" fill=\"#fff\" stroke=\"#c3cff5\" stroke-width=\"4\"/><text class=\"ds-rn ds-q\" x=\"48\" y=\"203\">Variant annotation</text><text class=\"ds-rs\" x=\"48\" y=\"220\">Waiting</text></svg>",
+      "css": ".ds-run{font-family:\"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif}.ds-rn{font-size:16px;font-weight:500;fill:#14245c}.ds-rs{font-size:13px;fill:#465383}.ds-rn.ds-q{fill:#465383}.ds-run .ds-f{fill:#b3202c}"
+    },
+    {
+      "name": "Run line, failed",
+      "kind": "custom",
+      "description": "The failed step takes a cross; later steps are not run.",
+      "html": "<svg class=\"ds-run\" width=\"230\" height=\"236\" viewBox=\"0 0 230 236\" role=\"img\" aria-label=\"Analysis steps\"><path d=\"M20 30V146\" stroke=\"#355bf1\" stroke-width=\"7\"/><path d=\"M20 146V204\" stroke=\"#c3cff5\" stroke-width=\"7\"/><circle cx=\"20\" cy=\"30\" r=\"10\" fill=\"#355bf1\" stroke=\"#355bf1\" stroke-width=\"4\"/><path d=\"M15.5 30l3.5 4 6-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text class=\"ds-rn\" x=\"48\" y=\"29\">Quality control</text><text class=\"ds-rs\" x=\"48\" y=\"46\">Done</text><circle cx=\"20\" cy=\"88\" r=\"10\" fill=\"#355bf1\" stroke=\"#355bf1\" stroke-width=\"4\"/><path d=\"M15.5 88l3.5 4 6-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text class=\"ds-rn\" x=\"48\" y=\"87\">Alignment</text><text class=\"ds-rs\" x=\"48\" y=\"104\">Done</text><circle cx=\"20\" cy=\"146\" r=\"12.5\" fill=\"#b3202c\" stroke=\"#b3202c\" stroke-width=\"4\"/><path d=\"M15.5 141.5l9 9m0-9l-9 9\" stroke=\"#fff\" stroke-width=\"2.8\" stroke-linecap=\"round\"/><text class=\"ds-rn ds-f\" x=\"48\" y=\"145\">Variant calling</text><text class=\"ds-rs ds-f\" x=\"48\" y=\"162\">Failed</text><circle cx=\"20\" cy=\"204\" r=\"10\" fill=\"#fff\" stroke=\"#c3cff5\" stroke-width=\"4\"/><text class=\"ds-rn ds-q\" x=\"48\" y=\"203\">Variant annotation</text><text class=\"ds-rs\" x=\"48\" y=\"220\">Not run</text></svg>",
+      "css": ".ds-run{font-family:\"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif}.ds-rn{font-size:16px;font-weight:500;fill:#14245c}.ds-rs{font-size:13px;fill:#465383}.ds-rn.ds-q{fill:#465383}.ds-run .ds-f{fill:#b3202c}"
+    },
+    {
+      "name": "Genome line",
+      "kind": "custom",
+      "description": "Gene-group colours with variant stops; larger stops have a disease record.",
+      "html": "<svg class=\"ds-genome\" viewBox=\"0 0 600 60\" role=\"img\" aria-label=\"Genome line, two example stops\"><path d=\"M10 40H590\" stroke=\"#7583a8\" stroke-width=\"4\"/><path d=\"M10.0 40H30.1\" stroke=\"#7583a8\" stroke-width=\"12\"/><path d=\"M32.6 40H66.0\" stroke=\"#7a5ae0\" stroke-width=\"12\"/><path d=\"M68.5 40H123.0\" stroke=\"#7a5ae0\" stroke-width=\"12\"/><path d=\"M125.7 40H159.2\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M166.4 40H202.9\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M216.6 40H270.6\" stroke=\"#0b8a6a\" stroke-width=\"12\"/><path d=\"M275.5 40H299.4\" stroke=\"#0b8a6a\" stroke-width=\"12\"/><path d=\"M302.8 40H332.3\" stroke=\"#c97a00\" stroke-width=\"12\"/><path d=\"M332.3 40H359.7\" stroke=\"#0b8a6a\" stroke-width=\"12\"/><path d=\"M362.1 40H374.2\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M376.5 40H434.8\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M441.8 40H505.2\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M505.3 40H523.6\" stroke=\"#355bf1\" stroke-width=\"12\"/><path d=\"M526.2 40H566.1\" stroke=\"#d6336c\" stroke-width=\"12\"/><path d=\"M570.9 40H590.0\" stroke=\"#7583a8\" stroke-width=\"12\"/><circle class=\"ds-stop\" cx=\"60.3\" cy=\"40\" r=\"5\" stroke-width=\"2.5\"/><circle class=\"ds-stop\" cx=\"422.3\" cy=\"40\" r=\"8\" stroke-width=\"4\"/><text x=\"422.3\" y=\"20\" text-anchor=\"middle\">11778</text></svg>",
+      "css": ".ds-genome{width:100%;display:block;font:700 14px \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;fill:#14245c}.ds-stop{fill:#fff;stroke:#14245c;cursor:pointer}.ds-stop:hover{fill:#14245c}"
+    },
+    {
+      "name": "Predictor calls",
+      "kind": "custom",
+      "description": "The tool's own word with a filled, half, dotted or empty mark.",
+      "html": "<ul class=\"ds-calls\"><li><span>Predictor</span><span class=\"ds-call ds-harm\">Deleterious</span></li><li><span>Predictor</span><span class=\"ds-call ds-mid\">Possibly damaging</span></li><li><span>Predictor</span><span class=\"ds-call ds-unsure\">VUS</span></li><li><span>Predictor</span><span class=\"ds-call ds-benign\">Benign</span></li></ul>",
+      "css": ".ds-calls{font:400 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;color:#14245c;list-style:none;margin:0;padding:0 12px;background:#edf1fd;max-width:340px}.ds-calls li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #cdd7f3}.ds-call{display:inline-flex;align-items:center;gap:6px;font-weight:500}.ds-call::before{content:\"\";box-sizing:border-box;width:12px;height:12px;border-radius:50%;border:2.5px solid currentColor}.ds-harm{color:#b3202c}.ds-harm::before{background:currentColor}.ds-mid{color:#a65300}.ds-mid::before{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}.ds-unsure{color:#7a6400}.ds-unsure::before{border-style:dotted}.ds-benign{color:#0b7358}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action in reports and the app.",
+      "html": "<button class=\"ds-btn\" type=\"button\">Export</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1.5px solid #7888b8;border-radius:6px;background:#fff;color:#14245c;font:500 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),border-color .15s cubic-bezier(.16,1,.3,1)}.ds-btn:hover{background:#edf1fd;border-color:#14245c}.ds-btn:active{background:#dde4f5}.ds-btn:focus-visible{outline:3px solid #14245c;outline-offset:2px}"
+    },
+    {
+      "name": "Filter toggle, on",
+      "kind": "button",
+      "refersTo": "button-pressed",
+      "description": "A filter that is applied.",
+      "html": "<button class=\"ds-toggle\" type=\"button\" aria-pressed=\"true\">PASS only</button>",
+      "css": ".ds-toggle{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1.5px solid #14245c;border-radius:6px;background:#14245c;color:#fff;font:500 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),border-color .15s cubic-bezier(.16,1,.3,1)}.ds-toggle:hover{background:#22357c}.ds-toggle:active{background:#22357c}.ds-toggle:focus-visible{outline:3px solid #14245c;outline-offset:2px}"
+    },
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action of an app screen. Swing only.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Start analysis</button>",
+      "css": ".ds-primary{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border:1.5px solid #14245c;border-radius:6px;background:#14245c;color:#fff;font:500 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;cursor:pointer;transition:background-color .15s cubic-bezier(.16,1,.3,1),border-color .15s cubic-bezier(.16,1,.3,1)}.ds-primary:hover{background:#22357c;border-color:#22357c}.ds-primary:active{background:#0d1840}.ds-primary:focus-visible{outline:3px solid #14245c;outline-offset:2px}"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Filters the table below.",
+      "html": "<input class=\"ds-search\" type=\"search\" aria-label=\"Search\" placeholder=\"Search position, gene or disease\">",
+      "css": ".ds-search{font:400 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;color:#14245c;box-sizing:border-box;width:320px;max-width:100%;height:38px;padding:0 12px;border:1.5px solid #7888b8;border-radius:6px;background:#fff;appearance:none}.ds-search::placeholder{color:#465383;opacity:1}.ds-search:focus{outline:3px solid #355bf1;border-color:#355bf1}"
+    },
+    {
+      "name": "Rail",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "Samples and reports, current item as a white pill.",
+      "html": "<nav class=\"ds-rail\"><a href=\"#\" aria-current=\"page\">Variants</a><a href=\"#\">Read quality</a><a href=\"#\">Alignment quality</a></nav>",
+      "css": ".ds-rail{font:400 15px/1.45 \"Fira Sans Web\",\"Fira Sans\",Arial,sans-serif;color:#14245c;width:270px;box-sizing:border-box;padding:22px 20px;background:#355bf1}.ds-rail a{display:block;padding:9px 12px;border-radius:6px;color:#fff;text-decoration:none}.ds-rail a:hover,.ds-rail a:active{background:#2443c4}.ds-rail a[aria-current]{background:#fff;color:#14245c;font-weight:700}.ds-rail a:focus-visible{outline:3px solid #fff;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Route Map",
+    "overview": "An analysis is one line with stops. The steps of a run, the variants on the genome and the samples on a tree are all drawn as thick flat lines with round stops, so progress and position read the same way everywhere. A full-strength blue rail sits beside a white work area. Text is navy, set in Fira Sans.\n\nThe system has two implementations that must look like one product: static HTML reports (`scripts/Web/assets/report.css`) and the Swing desktop app (`src/main/java/com/mitogex/Theme.java`), which shows the reports in a WebView. Inside the app the page gets the class `in-app` and hides its own rail, because the app draws one.\n\nEach report page is a single file. `report_lib.sh` inlines the styles, scripts, icons and font, so a page opens offline and can be sent on its own. Links to other reports are relative.",
+    "keyCharacteristics": [
+      "Blue rail, white work area, navy ink",
+      "Lines with round stops as the only illustration",
+      "Dense tables under one filter row",
+      "Flat surfaces separated by hairlines and one pale wash",
+      "Every state has a word or a shape as well as a colour"
+    ],
+    "rules": [
+      {
+        "name": "The Gene Line Rule",
+        "body": "On the genome line, colour always means a gene group. Green, orange, magenta and violet never decorate anything else. Blue is the one shared value: on the genome it means ND, and on a run or a tree it is the plain line colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word And Mark Rule",
+        "body": "A predictor call shows the tool's own word plus a mark: filled for harm, half for middle, dotted for unsure, empty for benign. An unrecognised word appears in navy with no mark. Colour never carries severity alone, and MitoGEx never replaces the word with its own verdict.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Places Rule",
+        "body": "Token values live in `report.css` and in `Theme.java`. Change both in the same commit. `Theme.java` repeats hex values as FlatLaf strings below its constants, and `tree.js` repeats ink, quiet ink and blue so an exported SVG stands alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Font Files Rule",
+        "body": "Reports embed a WOFF2 Latin subset as \"Fira Sans Web\" (`fonts.css`). The app registers the TTF files in `src/main/resources/fonts/` as \"Fira Sans\", because its WebView cannot read WOFF2. Keep both names in the stack, in that order, and add any new weight to both sets.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do draw progress and position as a line with stops.",
+      "Do pair every status colour with a word and a shape.",
+      "Do change `report.css` and `Theme.java` together, then look at both.",
+      "Do inline every asset in a report page and open it offline before shipping.",
+      "Do check pages in the app's WebView as well as a browser.",
+      "Do say in words when a result is missing or a step was not run."
+    ],
+    "donts": [
+      "Don't use a gene-group colour for a button, heading, tag or chart that is not about genes.",
+      "Don't show severity by colour alone or reword a predictor's call.",
+      "Don't link a stylesheet, script, font or image from a network. The only request a page makes is for PubMed titles on the shared online version, and the link still works when that fails.",
+      "Don't add shadows, gradients or cards to separate content. Use a hairline or the wash.",
+      "Don't restyle the embedded FastQC, fastp, MultiQC and Qualimap pages."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "98b04d32ede6f2ba21569ef28ab877daa0fdfb24701db189853b0deef8984617"
+  }
+}

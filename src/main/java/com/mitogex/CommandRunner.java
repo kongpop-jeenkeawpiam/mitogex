@@ -8,10 +8,17 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 public final class CommandRunner {
     public Result run(List<String> command, Path workingDirectory, Duration timeout, BufferedWriter logWriter)
             throws IOException, InterruptedException {
+        return run(command, workingDirectory, timeout, logWriter, line -> { }, process -> { });
+    }
+
+    /** Also hands each output line to onLine, and the process to onStart so the caller can stop it. */
+    public Result run(List<String> command, Path workingDirectory, Duration timeout, BufferedWriter logWriter,
+            Consumer<String> onLine, Consumer<Process> onStart) throws IOException, InterruptedException {
         if (command == null || command.isEmpty()) {
             throw new IllegalArgumentException("Command must contain at least one argument.");
         }
@@ -23,6 +30,7 @@ public final class CommandRunner {
         processBuilder.redirectErrorStream(true);
 
         Process process = processBuilder.start();
+        onStart.accept(process);
         IOException[] readerError = new IOException[1];
         Thread outputThread = new Thread(() -> {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
@@ -32,7 +40,9 @@ public final class CommandRunner {
                     if (logWriter != null) {
                         logWriter.write(line);
                         logWriter.newLine();
+                        logWriter.flush();
                     }
+                    onLine.accept(line);
                 }
             } catch (IOException e) {
                 readerError[0] = e;

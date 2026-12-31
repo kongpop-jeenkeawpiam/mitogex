@@ -123,9 +123,25 @@ mvn package
 ```
 
 The packaged application still uses `MitoGEx-1.0.jar` until the Maven-built artifact is verified for release parity.
+To try the current sources, copy the build over the release jar and install the report scripts beside it:
+
+```bash
+mvn package
+cp target/mitogex-1.0.0.jar MitoGEx-1.0.jar
+cp -r scripts/. Software/scripts/
+```
+
+Report pages need everything in `scripts/Web`, including `assets/`, `report_lib.sh` and `variants.awk`, so publish the whole folder in `scripts.zip`.
+
+### Using the app
+1. **New analysis**: choose or drop a folder, check the samples it found, then start with recommended settings or choose steps and settings.
+2. The run appears on the left as a line with one stop per step. Select it to read the tool output. The full log is in `Logs/`.
+3. Select a sample for its variants and quality reports, or **All samples** for cohort reports.
+
+After updating MitoGEx, choose **File > Rebuild report pages** to give results from earlier runs the current pages. Report pages open without a network connection and can be sent as single files.
 
 ### Optional online sharing configuration
-Online sharing no longer stores upload credentials in source code. Set these environment variables before using **Share online...**:
+Online sharing no longer stores upload credentials in source code. Set these environment variables before using **Share online**:
 
 ```bash
 export MITOGEX_UPLOAD_URL="https://mitogex.com/upload.php"

@@ -1,159 +1,89 @@
 #!/bin/bash
+# Start page of a report set: every sample, its haplogroup and where its variants sit.
+# Usage: web_index.sh <mitogex-root> > index.html
 
-# Specify the directory you want to loop through
 BASE_DIR="$1"
-TARGET_DIR="$1/Results/ANNOVAR"
-# Start creating the HTML file
-cat <<EOL
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MitoGEx: Mitochondria Genome Explorer</title>
+TARGET_DIR="$BASE_DIR/Results/ANNOVAR"
+# shellcheck source=report_lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/report_lib.sh"
 
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.7/css/dataTables.bootstrap5.css" />
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/3.1.2/css/buttons.bootstrap5.css" />
-    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.10.20/css/jquery.dataTables.min.css">
-    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/buttons/1.6.5/css/buttons.dataTables.min.css">
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-        }
+shopt -s nullglob
+FILES=("$TARGET_DIR"/*.hg38_multianno.txt)
 
-        .content {
-            padding: 20px;
-        }
-    </style>
-</head>
-<body>
-   <!-- Navbar -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
-  <div class="container-fluid">
-      <a class="navbar-brand" href="#">Mitochondrial Genome Explorer</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto">
-              <li class="nav-item">
-                  <a class="nav-link active" aria-current="page" href="#">Home</a>
-              </li>
-              <li class="nav-item">
-                  <a class="nav-link" href="https://mitogex.com">Contact</a>
-              </li>
-          </ul>
-      </div>
-  </div>
-</nav>
+page_open "Samples - MitoGEx"
+cat <<EOF
+<div class="shell">
+<header class="rail">
+<a class="wordmark" href="index.html">MitoGEx</a>
+<button type="button" class="btn menu-btn" aria-expanded="false">$(icon menu)Reports</button>
+<nav aria-label="Reports">
+<ul style="margin-top:18px"><li><a href="#" data-home>Sample list</a></li></ul>
+EOF
+rail_cohort
+cat <<EOF
+</nav></header>
+<main class="work">
+<section id="home">
+<div class="head"><h1>Samples</h1></div>
+EOF
 
-EOL
-
-# # Loop through all files in the specified directory
-# for FILE in "$TARGET_DIR"/*; do
-#     # Get the base name of the file (without the directory path)
-#     BASENAME=$(basename "$FILE")
-    
-#     # Add each file name as a list item in the HTML file
-#     echo "            <li><a href=\"$FILE\">$BASENAME</a></li>" >> "$OUTPUT_FILE"
-# done
-
-# TABLE
-cat <<EOL
-        <!-- Main Container -->
-    <div class="container-fluid">
-        <div class="row">
-            <!-- Content -->
-            <div id="mainContent" class="col content">
-                <table id="example" class="table table-striped" style="width:100%">
-                    <thead>
-                        <tr>
-                            <th>Sample Name</th>
-                            <th>Haplogroup</th>
-                            <th>Total variants</th>
-                            <th>Details</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-EOL
-                      # Loop through files in the specified directory and extract file names
-for FILE in "$TARGET_DIR"/*.hg38_multianno.txt; do
-    # Get the base name of the file without the path and extension
-    BASENAME=$(basename "$FILE" .hg38_multianno.txt)
-
-    # Dummy values for demonstration (Replace with actual data extraction if needed)
-    HAPLOGROUP=$(awk -F'\t' 'NR==2 {print $2}' "$BASE_DIR/Results/Haplogroup/$BASENAME.txt" | sed 's/"//g')
-    TOTAL_VARIANTS=$(wc -l < "$FILE") # Example: count the number of lines as total variants
-
-    # Append a row for each file into the HTML table
-    cat <<EOL 
-                        <tr>
-                            <td>$BASENAME</td>
-                            <td>$HAPLOGROUP</td>
-                            <td>$TOTAL_VARIANTS</td>
-                            <td><a href="sample_${BASENAME}.html" class="btn btn-outline-primary btn-sm">Details</a></td>
-                        </tr>
-EOL
-done
-
-
-   cat <<EOL
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <th>Sample Name</th>
-                            <th>Haplogroup</th>
-                            <th>Total variants</th>
-                            <th>Details</th>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        </div>
-    </div>
-
-     <!-- Bootstrap JS and Popper.js -->
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-    <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
-    <!-- Load DataTables -->
-    <script src="https://cdn.datatables.net/2.1.7/js/dataTables.js"></script>
-    <script src="https://cdn.datatables.net/2.1.7/js/dataTables.bootstrap5.js"></script>
-    <!-- Load Buttons extension -->
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/dataTables.buttons.js"></script>
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.bootstrap5.js"></script>
-
-    <!-- Load dependencies for Buttons extension -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-
-    <!-- Load additional scripts for Buttons extension -->
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.html5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.print.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.colVis.min.js"></script>
-    <script>
-        // Initialize DataTable
-        \$(document).ready(function() {
-            new DataTable('#example', {
-                layout: {
-                    topStart: {
-                        buttons: ['copy', 'excel', 'pdf', 'colvis']
-                    }
-                },
-                dom: 'Bfrtip',
-                language: {
-                    search: 'Search:',
-                    searchPlaceholder: 'Search samples'
-                },
-            });
-        });
-    </script>
-</body>
-</html>
-EOL
-
-
-
+if [ "${#FILES[@]}" -eq 0 ]; then
+    cat <<'EOF'
+<div class="empty"><h2>No samples have been annotated yet</h2>
+<p>Samples appear here after variant calling and variant annotation finish.</p></div>
+EOF
+else
+    cat <<EOF
+<div class="bar">
+<label class="field">$(icon search)<span class="sr">Search samples</span><input type="search" placeholder="Search sample or haplogroup"></label>
+<button type="button" class="btn" data-filter="confirmed" aria-pressed="false">With MITOMAP confirmed variants</button>
+<span class="quiet num" role="status" data-status></span>
+$(export_menu)
+</div>
+<div class="table-wrap" role="region" aria-label="Samples" tabindex="0">
+<table id="samples" class="stackable">
+<caption class="sr">Samples in this report</caption>
+<thead><tr>
+<th scope="col" data-sort="text">Sample</th>
+<th scope="col" data-sort="text">Haplogroup</th>
+<th scope="col" data-sort="number">Variants</th>
+<th scope="col" data-sort="number">MITOMAP confirmed</th>
+<th scope="col" data-noexport style="width:46%">Position on the genome</th>
+</tr></thead>
+<tbody>
+EOF
+    LINES_JSON=""
+    for FILE in "${FILES[@]}"; do
+        SAMPLE=$(basename "$FILE" .hg38_multianno.txt)
+        CLEAN="$TARGET_DIR/$SAMPLE.hg38_multianno_clean.txt"
+        HAPLOGROUP=$(awk -F'\t' 'NR==2 {print $2}' "$BASE_DIR/Results/Haplogroup/$SAMPLE.txt" 2>/dev/null | tr -d '"\r')
+        if [ -f "$CLEAN" ]; then
+            read -r TOTAL CONFIRMED < <(awk -v mode=count -f "$REPORT_LIB_DIR/variants.awk" "$CLEAN")
+            LINES_JSON+="${LINES_JSON:+,}$(json_text "$SAMPLE"):[$(awk -v mode=line -f "$REPORT_LIB_DIR/variants.awk" "$CLEAN")]"
+        else
+            # The first line of an ANNOVAR table is its header.
+            TOTAL=$(awk 'NR > 1 && NF { n++ } END { print n + 0 }' "$FILE")
+            CONFIRMED=""
+        fi
+        NAME=$(html_text "$SAMPLE")
+        cat <<EOF
+<tr data-confirmed="${CONFIRMED:-0}" data-find="$NAME $(html_text "$HAPLOGROUP")">
+<th scope="row" data-l="Sample"><a href="sample_$NAME.html"><b>$NAME</b></a></th>
+<td data-l="Haplogroup">$([ -n "$HAPLOGROUP" ] && html_text "$HAPLOGROUP" || echo '<span class="none">–</span>')</td>
+<td class="num" data-l="Variants">$TOTAL</td>
+<td class="num" data-l="MITOMAP confirmed">${CONFIRMED:-<span class="none">–</span>}</td>
+<td class="wide" data-l="Position on the genome"><div class="mini" data-sample="$NAME"></div></td></tr>
+EOF
+    done
+    cat <<EOF
+</tbody></table></div>
+<div class="empty" data-empty hidden><h2>No samples match</h2><p>Change the search, or <button type="button" class="btn" data-clear>Clear search and filters</button></p></div>
+<ul class="legend" id="line-key" aria-label="Line colours" style="margin-top:16px"></ul>
+<p class="quiet" style="max-width:72ch">Large stops have a MITOMAP disease record. Confirmed counts variants whose MITOMAP status is Cfrm.</p>
+<script type="application/json" id="sample-lines">{$LINES_JSON}</script>
+EOF
+fi
+echo '</section>'
+report_pane
+echo '</main></div>'
+page_close

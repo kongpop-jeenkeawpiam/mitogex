@@ -4,6 +4,7 @@
 
 package com.mitogex;
 
+import java.awt.Image;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.MalformedURLException;
@@ -12,7 +13,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JWindow;
-import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 
 /**
@@ -21,8 +22,6 @@ import javax.swing.SwingConstants;
  */
 public class MitoGEx {
 
-    
-    private static ImageIcon icon = null;
     public static void main(String[] args) throws MalformedURLException {
         
         
@@ -36,31 +35,27 @@ public class MitoGEx {
 //            System.exit(0);
         }
 
-        // Show splash screen
-        showSplashScreen();
-
-        // Launch the main application window
-        JFrame main = new Main_windows();
-        main.setVisible(true);
-       
-        
-     
+        Theme.install();
+        SwingUtilities.invokeLater(() -> {
+            JWindow splash = showSplashScreen();
+            // Let the splash paint before the window, which takes a moment, is built.
+            SwingUtilities.invokeLater(() -> {
+                JFrame main = new Main_windows();
+                main.setVisible(true);
+                splash.dispose();
+            });
+        });
     }
 
-     // Method to display the splash screen
-    private static void showSplashScreen() {
+    /** Shows the logo while the main window is built. */
+    private static JWindow showSplashScreen() {
+        ImageIcon logo = new ImageIcon(MitoGEx.class.getResource("/images/mitogex.png"));
         JWindow window = new JWindow();
-        icon = new ImageIcon(MitoGEx.class.getResource("/images/mitogex.png"));
-        window.getContentPane().add(new JLabel("", icon, SwingConstants.CENTER));
-        window.setBounds(500, 150, 900, 675);
+        window.add(new JLabel(new ImageIcon(logo.getImage().getScaledInstance(480, -1, Image.SCALE_SMOOTH))));
+        window.pack();
+        window.setLocationRelativeTo(null);
         window.setVisible(true);
-        try {
-            Thread.sleep(1000);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-        window.setVisible(false);
-        window.dispose();
+        return window;
     }
 
     // Method to run the update shell script

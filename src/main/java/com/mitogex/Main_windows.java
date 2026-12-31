@@ -1,780 +1,701 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package com.mitogex;
 
-import java.awt.Dimension;
-import java.io.File;
-import java.io.IOException;
-import javax.swing.JFrame;
+import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashSet;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import javax.swing.JFrame;
-import javax.swing.SwingUtilities;
-import javafx.application.Platform;
-import javafx.embed.swing.JFXPanel;
-import javafx.scene.Scene;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.StackPane;
-import javafx.scene.web.WebEngine;
-import javafx.scene.web.WebView;
+import java.util.concurrent.ExecutionException;
+import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultListModel;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JFileChooser;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.SwingConstants;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
+import javax.swing.ListCellRenderer;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
-/**
- *
- * @author mitogex
- */
+/** The main window: samples and the running analysis on the rail, reports in the work area. */
+public class Main_windows extends JFrame {
+    private static final String ALL_SAMPLES = "All samples";
+    private static final URI GUIDE = URI.create("https://mitogex.com/welcome.html");
+    private static final int SEARCH_FROM = 10;
+    private static final String NEW_PLAIN = "background:#14245C;foreground:#FFFFFF;borderColor:#14245C;hoverBackground:#22357C;pressedBackground:#0D1840;"
+            + "focusedBackground:#14245C;hoverBorderColor:#22357C;disabledBackground:#2443C4;disabledText:#DFE6FF;disabledBorderColor:#2443C4;margin:8,16,8,16";
+    private static final String NEW_CURRENT = "background:#FFFFFF;foreground:#14245C;borderColor:#FFFFFF;hoverBackground:#EDF1FD;pressedBackground:#DDE4F5;"
+            + "focusedBackground:#FFFFFF;hoverBorderColor:#FFFFFF;margin:8,16,8,16";
 
-public class Main_windows extends javax.swing.JFrame implements ComboBoxUpdater{
+    private final RuntimePaths paths = RuntimePaths.fromCurrentWorkingDirectory();
+    private final ReportCatalog catalog = new ReportCatalog(paths.resultsDir());
 
-    private final JFXPanel fxPanel = new JFXPanel();   // one per application
-private WebView  webView;                          // created on the FX thread
-private WebEngine webEngine;
-    private String pendingUrl = null;
-    /**
-     * Creates new form main
-     */
+    private final DefaultListModel<String> model = new DefaultListModel<>();
+    private final JList<String> samples = new JList<>(model);
+    private final JTextField search = new JTextField();
+    private final JButton newAnalysis = Theme.primary("New analysis");
+    private final JMenuItem newItem = new JMenuItem("New analysis");
+    private final RailRun railRun = new RailRun();
+
+    private final CardLayout cards = new CardLayout();
+    private final JPanel work = new JPanel(cards);
+    private final CardLayout reportCards = new CardLayout();
+    private final JPanel reportBody = new JPanel(reportCards);
+    private final JLabel title = Theme.label("", 2, 30f, Theme.INK);
+    private final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    private final JButton browser = Theme.plain("Open in browser");
+    private final Message message = new Message();
+    private final WebPane web = new WebPane(this::selectSample, this::pageFailed);
+    private final RunView runView = new RunView(this::openResults);
+    private final NewAnalysisView newView = new NewAnalysisView(paths, this::start, this::showReports);
+
+    private List<String> names = List.of();
+    private URI page;
+    private String lastTab = "";
+    /** The rail entry whose reports are open, or an empty string for the guide. */
+    private String shown = ALL_SAMPLES;
+    private boolean refilling;
+    private String current = "reports";
+    private PipelineRun run;
+
     public Main_windows() {
-        initComponents();
-        initReportNavigationListeners();
-        initBrowser();
-        populateComboBoxWithDirectories();
+        super("MitoGEx");
+        setIconImage(new ImageIcon(Main_windows.class.getResource("/images/mitogex.png")).getImage());
+        setJMenuBar(menuBar());
+        add(rail(), BorderLayout.WEST);
+        work.add(reports(), "reports");
+        work.add(newView, "new");
+        work.add(runView, "run");
+        work.add(welcome(), "welcome");
+        add(work);
+
+        Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setMinimumSize(new Dimension(Math.min(screen.width, UIScale.scale(1000)), Math.min(screen.height, UIScale.scale(640))));
+        setSize(Math.min(screen.width, UIScale.scale(1440)), Math.min(screen.height, UIScale.scale(900)));
         setLocationRelativeTo(null);
-    }
-
-    // Call this once, e.g. in the constructor *after* initComponents()
-private void initBrowser() {
-     ensureJavaFXIsInitialized();
-
-        // place JFXPanel once
-        jPanel3.setLayout(new BorderLayout());
-        jPanel3.add(fxPanel, BorderLayout.CENTER);
-
-        // build scene on FX thread
-        Platform.runLater(() -> {
-            webView   = new WebView();
-            webEngine = webView.getEngine();
-            fxPanel.setScene(new Scene(webView));
-
-            // flush any early pending page
-            if (pendingUrl != null) {
-                webEngine.load(pendingUrl);
-                pendingUrl = null;
-            }else {
-            // Load the HTML content directly after initialization
-            String filePath = "https://mitogex.com/welcome.html"; // Replace this with the actual HTML file path
-            displayHTMLInPanel(filePath);
-        }
-        });
-}
-    
-    // Implement the updateComboBox method from the ComboBoxUpdater interface
-    @Override
-    public void updateComboBox() {
-        populateComboBoxWithDirectories();
-    }
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        jPanel1 = new javax.swing.JPanel();
-        jPanel2 = new javax.swing.JPanel();
-        jComboBox1 = new javax.swing.JComboBox<>();
-        jLabel1 = new javax.swing.JLabel();
-        jLabel2 = new javax.swing.JLabel();
-        jLabel3 = new javax.swing.JLabel();
-        jLabel4 = new javax.swing.JLabel();
-        jLabel5 = new javax.swing.JLabel();
-        jLabel6 = new javax.swing.JLabel();
-        jLabel7 = new javax.swing.JLabel();
-        jLabel8 = new javax.swing.JLabel();
-        jLabel9 = new javax.swing.JLabel();
-        jSeparator1 = new javax.swing.JSeparator();
-        jPanel3 = new javax.swing.JPanel();
-        jMenuBar1 = new javax.swing.JMenuBar();
-        jMenu1 = new javax.swing.JMenu();
-        jMenuItem1 = new javax.swing.JMenuItem();
-        jMenuItem2 = new javax.swing.JMenuItem();
-        jMenuItem3 = new javax.swing.JMenuItem();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setTitle("MitoGEx : Mitochondria Genome Explorer");
-
-        jPanel1.setBackground(new java.awt.Color(255, 255, 255));
-
-        jPanel2.setBackground(new java.awt.Color(255, 255, 255));
-        jPanel2.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
-
-        jComboBox1.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Select..." }));
-        jComboBox1.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jComboBox1ActionPerformed(evt);
-            }
-        });
-        jComboBox1.addPropertyChangeListener(new java.beans.PropertyChangeListener() {
-            public void propertyChange(java.beans.PropertyChangeEvent evt) {
-                jComboBox1PropertyChange(evt);
-            }
-        });
-
-        jLabel1.setText("MultiQC");
-        jLabel1.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        jLabel1.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                jLabel1MouseClicked(evt);
-            }
-        });
-
-        jLabel2.setText("Fastp");
-        jLabel2.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        jLabel2.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                jLabel2MouseClicked(evt);
-            }
-        });
-
-        jLabel3.setText("FastQC Forward");
-        jLabel3.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        jLabel3.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                jLabel3MouseClicked(evt);
-            }
-        });
-
-        jLabel4.setText("FastQC Reverse");
-        jLabel4.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        jLabel5.setText("Variants");
-        jLabel5.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        jLabel6.setText("Haplogroup");
-        jLabel6.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        jLabel7.setText("Alignment quality");
-        jLabel7.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        jLabel8.setText("Multi-Sample quality");
-        jLabel8.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        jLabel9.setText("Tree");
-        jLabel9.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-
-        javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
-        jPanel2.setLayout(jPanel2Layout);
-        jPanel2Layout.setHorizontalGroup(
-            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jComboBox1, 0, 148, Short.MAX_VALUE)
-            .addGroup(jPanel2Layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel1)
-                    .addComponent(jLabel2)
-                    .addComponent(jLabel3)
-                    .addComponent(jLabel4)
-                    .addComponent(jLabel5)
-                    .addComponent(jLabel6)
-                    .addComponent(jLabel7)
-                    .addComponent(jLabel8)
-                    .addComponent(jLabel9))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-            .addComponent(jSeparator1)
-        );
-        jPanel2Layout.setVerticalGroup(
-            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel2Layout.createSequentialGroup()
-                .addComponent(jComboBox1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jLabel1)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel8)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel6)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel9)
-                .addGap(11, 11, 11)
-                .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jLabel3)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel4)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel2)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel7)
-                .addGap(18, 18, 18)
-                .addComponent(jLabel5)
-                .addGap(0, 0, Short.MAX_VALUE))
-        );
-
-        jPanel3.setBackground(new java.awt.Color(255, 255, 255));
-
-        javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
-        jPanel3.setLayout(jPanel3Layout);
-        jPanel3Layout.setHorizontalGroup(
-            jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 1344, Short.MAX_VALUE)
-        );
-        jPanel3Layout.setVerticalGroup(
-            jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 497, Short.MAX_VALUE)
-        );
-
-        javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
-        jPanel1.setLayout(jPanel1Layout);
-        jPanel1Layout.setHorizontalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel1Layout.createSequentialGroup()
-                .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-        jPanel1Layout.setVerticalGroup(
-            jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-        );
-
-        jMenu1.setText("File");
-
-        jMenuItem1.setText("New...");
-        jMenuItem1.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jMenuItem1ActionPerformed(evt);
-            }
-        });
-        jMenu1.add(jMenuItem1);
-
-        jMenuItem2.setText("Share online...");
-        jMenuItem2.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jMenuItem2ActionPerformed(evt);
-            }
-        });
-        jMenu1.add(jMenuItem2);
-
-        jMenuItem3.setText("Exit");
-        jMenu1.add(jMenuItem3);
-
-        jMenuBar1.add(jMenu1);
-
-        setJMenuBar(jMenuBar1);
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    private void jMenuItem1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem1ActionPerformed
-
-        JFrame new_proj = new new_proj(this);
-        new_proj.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-        new_proj.setVisible(true);
-        new_proj.addWindowListener(new WindowAdapter() {
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                // Perform some action when the frame is closing
-                int result = JOptionPane.showConfirmDialog(new_proj, "Are you sure you want to close this window?");
-                if (result == JOptionPane.YES_OPTION) {
-                    // Close the frame
-//            new_proj.setVisible(false);
-                    new_proj.dispose();
-                }
+                exit();
             }
         });
-
-    }//GEN-LAST:event_jMenuItem1ActionPerformed
-
-    private void jLabel1MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jLabel1MouseClicked
-        // TODO add your handling code here:
-
-//jEditorPane1.setContentType("text/html");
-// File file = new File("/home/mitogex/FastQC/TMRC65015_1_fastqc.html");
-//     jEditorPane1.setEditable(false);
-//     try {
-//       jEditorPane1.setPage(file.toURI().toURL());
-//     }
-//     catch (IOException e) {
-//       
-//       jEditorPane1.setText("<html>Could not load FastQC </html>");
-//     } 
-//JFrame frame1 = new JFrame("FastQC");
-//        frame1.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
-//        final JFXPanel fxPanel = new JFXPanel(){
-//
-//            @Override
-//            public Dimension getPreferredSize() {
-//                return new Dimension(1366, 768);
-//            }
-//        };
-//        frame1.add(fxPanel, BorderLayout.CENTER);
-//        frame1.pack();
-//        frame1.setLocationRelativeTo(null);
-//        frame1.setVisible(true);
-        //**JLabel can't show
-        jPanel3.add(new JLabel("<html><h3>Open FastQC output in new windows...</h3></html>"));
-//jPanel3.repaint();
-//getContentPane().add(jPanel3);
-//setPreferredSize(new Dimension(1024, 600));
-//        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-//        pack();
-//        Platform.runLater(() -> {
-//            initFX(fxPanel);
-//        });
-
-    }//GEN-LAST:event_jLabel1MouseClicked
-    private void initFX(JFXPanel fxPanel) {
-        // This method is invoked on the JavaFX thread
-        Scene scene = createScene();
-        fxPanel.setScene(scene);
-    }
-
-    private Scene createScene() {
-        File f = new File("/home/mitogex/FastQC/TMRC65015_1_fastqc.html");
-        StackPane root = new StackPane();
-        Scene scene = new Scene(root);
-        ScrollPane sp = new ScrollPane();
-        sp.setContent(root);
-        sp.setPannable(true);
-        WebView webView = new WebView();
-        WebEngine webEngine = webView.getEngine();
-        webEngine.load(f.toURI().toString());
-        root.getChildren().add(webView);
-        return scene;
-    }
-    private void jLabel2MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jLabel2MouseClicked
-        // TODO add your handling code here:
-//        jEditorPane1.setContentType("text/html");
-// File file = new File("/home/mitogex/NetBeansProjects/MitoGEx/Qualimap_results_9_file/multisampleBamQcReport.html");
-//     jEditorPane1.setEditable(false);
-//     try {
-//       jEditorPane1.setPage(file.toURI().toURL());
-//
-//     }
-//     catch (IOException e) {
-//       
-//       jEditorPane1.setText("<html>Could not load QualiMap </html>");
-//     } 
-    }//GEN-LAST:event_jLabel2MouseClicked
-
-    private void jLabel3MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jLabel3MouseClicked
-        // TODO add your handling code here:
-//        jEditorPane1.setContentType("text/html");
-// File file = new File("/home/mitogex/FastQC/TMRC65015_2_fastqc.html");
-//     jEditorPane1.setEditable(false);
-//     try {
-//       jEditorPane1.setPage(file.toURI().toURL());
-//
-//     }
-//     catch (IOException e) {
-//       
-//       jEditorPane1.setText("<html>Could not load FastQC </html>");
-//     } 
-    }//GEN-LAST:event_jLabel3MouseClicked
-
-    private void jComboBox1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox1ActionPerformed
-        // Get the working directory and modify it
-        RuntimePaths paths = RuntimePaths.fromCurrentWorkingDirectory();
-        String pathProgram = paths.resultsDir().toString() + "/";
-        String selectedSample = (String) jComboBox1.getSelectedItem();
-        if (selectedSample != null && !selectedSample.equals("Select...")) {
-            // Define the paths to check for each program
-            String baseDir = pathProgram;
-
-            File fastQCDir = new File(baseDir + "FastQC/" + selectedSample);
-            jLabel3.setVisible(fastQCDir.exists());
-
-            File fastQCDir2 = new File(baseDir + "FastQC/" + selectedSample);
-            jLabel4.setVisible(fastQCDir2.exists());
-
-            File fastpDir = new File(baseDir + "Fastp/" + selectedSample);
-            jLabel2.setVisible(fastpDir.exists());
-
-            File multiQCDir = new File(baseDir + "MultiQC/");
-            jLabel1.setVisible(multiQCDir.exists());
-            
-            File variantsDir = new File(baseDir + "Web/");
-            jLabel5.setVisible(variantsDir.exists());
-
-            File haplogroupDir = new File(baseDir + "Web/");
-            jLabel6.setVisible(haplogroupDir.exists());
-            
-            File qualimapDir = new File(baseDir + "AlignmentQuality/" + selectedSample);
-            jLabel7.setVisible(qualimapDir.exists());
-            
-            File multiQualimapDir = new File(baseDir + "MultiSample_QC/");
-            jLabel8.setVisible(multiQualimapDir.exists());
-            
-            File treeDir = new File(baseDir + "Phylogenetic/");
-            jLabel9.setVisible(treeDir.exists());
-
-            // Display FastQC_1 HTML in jPanel3 if it exists
-            if (fastQCDir.exists()) {
-                File fastQCFile = new File(fastQCDir, selectedSample + "_1_fastqc.html");
-                if (fastQCFile.exists()) {
-                    displayHTMLInPanel(fastQCFile.toURI().toString());
-                } else {
-                    System.out.println("FastQC HTML file not found: " + fastQCFile.getPath());
-                }
-            }
-
-        }
-    }//GEN-LAST:event_jComboBox1ActionPerformed
-
-    private String toFixedFileURL(File file) {
-    return "file:///" + file.getAbsolutePath().replace("\\", "/");
-}
-
-    private void initReportNavigationListeners() {
-        setReportClick(jLabel3, sample -> showReport(ReportPaths.FASTQC_DIR + "/" + sample, ReportPaths.fastqcRead1(sample), "FastQC HTML file not found"));
-        setReportClick(jLabel4, sample -> showReport(ReportPaths.FASTQC_DIR + "/" + sample, ReportPaths.fastqcRead2(sample), "FastQC HTML file not found"));
-        setReportClick(jLabel1, sample -> showReport(ReportPaths.MULTIQC_DIR, ReportPaths.MULTIQC_REPORT, "MultiQC HTML file not found"));
-        setReportClick(jLabel2, sample -> showReport(ReportPaths.FASTP_DIR + "/" + sample, ReportPaths.fastpReport(sample), "Fastp HTML file not found"));
-        setReportClick(jLabel7, sample -> showReport(ReportPaths.ALIGNMENT_QUALITY_DIR + "/" + sample, ReportPaths.QUALIMAP_REPORT, "Alignment Quality file not found"));
-        setReportClick(jLabel8, sample -> showReport(ReportPaths.MULTI_SAMPLE_QC_DIR, ReportPaths.MULTI_SAMPLE_QC_REPORT, "Multi-Sample Quality file not found"));
-        setReportClick(jLabel5, sample -> showReport(ReportPaths.WEB_DIR, ReportPaths.variantsReport(sample), "Variants file not found"));
-        setReportClick(jLabel6, sample -> showReport(ReportPaths.WEB_DIR, ReportPaths.HAPLOGROUP_REPORT, "Haplogroup file not found"));
-        setReportClick(jLabel9, sample -> showReport(ReportPaths.PHYLOGENETIC_DIR, ReportPaths.TREE_REPORT, "Tree file not found"));
-    }
-
-    private void setReportClick(JLabel label, Consumer<String> action) {
-        for (java.awt.event.MouseListener listener : label.getMouseListeners()) {
-            label.removeMouseListener(listener);
-        }
-        label.addMouseListener(new java.awt.event.MouseAdapter() {
+        reload();
+        addWindowListener(new WindowAdapter() {
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                String selectedSample = (String) jComboBox1.getSelectedItem();
-                if (selectedSample != null && !selectedSample.equals("Select...")) {
-                    action.accept(selectedSample);
-                }
+            public void windowOpened(WindowEvent e) {
+                (names.isEmpty() ? newAnalysis : samples).requestFocusInWindow();
             }
         });
     }
 
-    private void showReport(String relativeDirectory, String fileName, String missingMessage) {
-        File file = RuntimePaths.fromCurrentWorkingDirectory()
-                .resultsDir()
-                .resolve(relativeDirectory)
-                .resolve(fileName)
-                .toFile();
-        if (file.exists()) {
-            displayHTMLInPanel(toFixedFileURL(file));
-        } else {
-            System.out.println(missingMessage + ": " + file.getPath());
-        }
-    }
+    /* ---------- rail ---------- */
 
-    
-    private void jComboBox1PropertyChange(java.beans.PropertyChangeEvent evt) {//GEN-FIRST:event_jComboBox1PropertyChange
+    private JComponent rail() {
+        JPanel rail = new JPanel(new BorderLayout());
+        rail.setBackground(Theme.BLUE);
+        rail.setPreferredSize(Theme.size(270, 600));
+        rail.setBorder(Theme.pad(22, 20, 20, 20));
 
-    }//GEN-LAST:event_jComboBox1PropertyChange
-
-    private void jMenuItem2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem2ActionPerformed
-        
-    // Create uploading dialog
-    final JDialog uploadingDialog = new JDialog((JFrame) null, "Uploading", false); // non-modal!
-    uploadingDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-    uploadingDialog.setSize(300, 100);
-    uploadingDialog.setLocationRelativeTo(null);
-    uploadingDialog.setLayout(new BorderLayout());
-    uploadingDialog.add(new JLabel("📤 Uploading files to server...", SwingConstants.CENTER), BorderLayout.CENTER);
-
-   
-
-    SwingWorker<Void, Void> worker = new SwingWorker<>() {
-        @Override
-        protected Void doInBackground() {
-            try {
-                // Prompt for project name
-                String projectTitle = JOptionPane.showInputDialog(null, "Enter your project name:");
-                if (projectTitle == null || projectTitle.trim().isEmpty()) {
-                    JOptionPane.showMessageDialog(null, "Project name is required.", "Error", JOptionPane.WARNING_MESSAGE);
-                    return null;
-                }
-
-                projectTitle = projectTitle.trim().replaceAll("[^A-Za-z0-9_\\-]", "_");
-                UploadConfig uploadConfig = UploadConfig.fromSystemEnvironment();
-
-                RuntimePaths paths = RuntimePaths.fromCurrentWorkingDirectory();
-                String new_workingDir = paths.appRoot().toString();
-                String path_web = new_workingDir + "/Results/Web_online/";
-
-                // Run bash script
-                String scriptPath = new_workingDir + "/Software/scripts/Web/collect_web.sh";
-                ProcessBuilder builder = new ProcessBuilder("/bin/bash", scriptPath, new_workingDir);
-                builder.directory(new File(new_workingDir));
-                builder.redirectErrorStream(true);
-                // Show dialog (non-blocking)
-    uploadingDialog.setVisible(true);
-                Process process = builder.start();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        System.out.println("[Script] " + line);
-                    }
-                }
-                int exitCode = process.waitFor();
-                if (exitCode != 0) {
-                    throw new RuntimeException("❌ Pre-upload script failed with exit code: " + exitCode);
-                }
-
-                File htmlDir = new File(path_web);
-                if (!htmlDir.exists()) {
-                    throw new FileNotFoundException("Web directory not found.");
-                }
-
-                final String sessionId = Long.toHexString(System.currentTimeMillis());
-                 final String finalProjectTitle = projectTitle;
-                final Path baseDir = htmlDir.toPath();
-                List<File> uploadedFiles = new ArrayList<>();
-
-                List<Path> uploadPaths = UploadFiles.collectUploadFiles(baseDir);
-                for (Path filePath : uploadPaths) {
-                    String relativePath = UploadFiles.relativeUploadPath(baseDir, filePath);
-                    File htmlFile = filePath.toFile();
-                    String uploadedUrl = HTMLUploader.uploadReport(htmlFile, finalProjectTitle, sessionId, relativePath, uploadConfig);
-                    if (uploadedUrl == null || uploadedUrl.trim().isEmpty()) {
-                        throw new IOException("Upload did not return a share URL for " + relativePath);
-                    }
-                    uploadedFiles.add(htmlFile);
-                }
-
-                if (uploadedFiles.size() < 5) {
-                    // Show a message dialog to inform the user
-    JOptionPane.showMessageDialog(null, 
-        "Pipeline incomplete: The results may not be fully displayed due to fewer than 5 files being uploaded.", 
-        "Incomplete Analysis", 
-        JOptionPane.INFORMATION_MESSAGE);
-                }
-
-                // ✅ Delete local /Results/Web_online/ directory
-                try {
-                    Files.walk(baseDir)
-                            .sorted(Comparator.reverseOrder())
-                            .map(Path::toFile)
-                            .forEach(File::delete);
-                    System.out.println("✅ Cleaned up: " + baseDir);
-                } catch (IOException cleanupEx) {
-                    cleanupEx.printStackTrace();
-                    JOptionPane.showMessageDialog(null, "Warning: Failed to delete upload folder.", "Cleanup Warning", JOptionPane.WARNING_MESSAGE);
-                }
-                
-                // ✅ Show final URL
-                String folderUrl = "https://mitogex.com/shared/" + projectTitle + "_" + sessionId;
-                JLabel label = new JLabel("<html>✅ Uploaded to: <a href='" + folderUrl + "'>" + folderUrl + "</a></html>");
-                label.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-                label.addMouseListener(new java.awt.event.MouseAdapter() {
-                    public void mouseClicked(java.awt.event.MouseEvent e) {
-                        try {
-                            if (java.awt.Desktop.isDesktopSupported()) {
-                                java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
-                                if (desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
-                                    desktop.browse(new java.net.URI(folderUrl));
-                                    return;
-                                }
-                            }
-                        } catch (Exception ex) {
-                            ex.printStackTrace();
-                        }
-                        copyToClipboard(folderUrl);
-                        JOptionPane.showMessageDialog(null,
-                                "✅ Your system doesn't support auto-opening the browser.\nLink copied to clipboard:\n" + folderUrl);
-                    }
-                });
-                uploadingDialog.dispose();
-                JButton copyButton = new JButton("📋 Copy Link");
-                copyButton.addActionListener(e -> {
-                    copyToClipboard(folderUrl);
-                    JOptionPane.showMessageDialog(null, "Link copied to clipboard!");
-                });
-
-                JPanel panel = new JPanel(new BorderLayout());
-                panel.add(label, BorderLayout.CENTER);
-                panel.add(copyButton, BorderLayout.SOUTH);
-
-                JOptionPane.showMessageDialog(null, panel, "Upload Successful", JOptionPane.INFORMATION_MESSAGE);
-  
-            } catch (Exception ex) {
-                ex.printStackTrace();
-                JOptionPane.showMessageDialog(null, "Upload failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            } finally {
-                // Always close loading dialog
-                uploadingDialog.dispose();
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        JLabel wordmark = Theme.label("MitoGEx", 2, 26f, Color.WHITE);
+        newAnalysis.addActionListener(e -> showNewAnalysis());
+        newAnalysis.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(42)));
+        JLabel heading = Theme.label("Samples", 1, 15f, Theme.RAIL_MUTED);
+        heading.setLabelFor(samples);
+        search.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Find a sample");
+        search.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        search.setPreferredSize(Theme.size(220, 36));
+        search.setMaximumSize(new Dimension(Integer.MAX_VALUE, UIScale.scale(36)));
+        search.getAccessibleContext().setAccessibleName("Find a sample");
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filterSamples();
             }
-            return null;
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filterSamples();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filterSamples();
+            }
+        });
+        for (JComponent part : List.of(wordmark, newAnalysis, heading, search)) {
+            part.setAlignmentX(Component.LEFT_ALIGNMENT);
         }
-    };
+        top.add(wordmark);
+        top.add(Theme.gap(0, 18));
+        top.add(newAnalysis);
+        top.add(Theme.gap(0, 24));
+        top.add(heading);
+        top.add(Theme.gap(0, 6));
+        top.add(search);
+        top.add(Theme.gap(0, 6));
+        rail.add(top, BorderLayout.NORTH);
 
-    worker.execute(); // Start upload in background
-    
-    }//GEN-LAST:event_jMenuItem2ActionPerformed
-
-    public static void copyToClipboard(String text) {
-    java.awt.datatransfer.StringSelection selection = new java.awt.datatransfer.StringSelection(text);
-    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
-}
-
-    
-    private JFXPanel currentFxPanel;
-    
-public void ensureJavaFXIsInitialized() {
-    try {
-        Platform.startup(() -> {}); // Safe even if already started
-    } catch (IllegalStateException ignored) {
-        // JavaFX already initialized — ignore
+        samples.setOpaque(false);
+        samples.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        samples.setCellRenderer(new SampleCell());
+        samples.setFixedCellHeight(UIScale.scale(38));
+        samples.getAccessibleContext().setAccessibleName("Samples");
+        samples.addListSelectionListener(e -> {
+            if (!refilling && !e.getValueIsAdjusting() && samples.getSelectedValue() != null) {
+                openSelection();
+            }
+        });
+        // Choosing the current sample again leaves the new-analysis or run page.
+        samples.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (samples.getSelectedValue() != null) {
+                    showReports();
+                }
+            }
+        });
+        JScrollPane scroll = new JScrollPane(samples, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().putClientProperty(FlatClientProperties.STYLE, "track:#355BF1;thumb:#8CA3F8;hoverThumbColor:#FFFFFF;hoverTrackColor:#355BF1");
+        rail.add(scroll);
+        rail.add(railRun, BorderLayout.SOUTH);
+        return rail;
     }
-}
-    
-    private void displayHTMLInPanel(String url) {
-         // Guarantee that the load happens on the JavaFX thread
-    Platform.runLater(() -> {
-        if (webEngine == null) {          // not ready yet
-            pendingUrl = url;             // String field you create
+
+    private void loadSamples() {
+        names = catalog.samples();
+        search.setVisible(names.size() > SEARCH_FROM);
+        filterSamples();
+    }
+
+    /** Refills the list without opening anything: a finished run or a search must not move the reader. */
+    private void filterSamples() {
+        String words = search.isVisible() ? search.getText().trim().toLowerCase() : "";
+        refilling = true;
+        model.clear();
+        if (!names.isEmpty()) {
+            model.addElement(ALL_SAMPLES);
+            names.stream().filter(n -> n.toLowerCase().contains(words)).forEach(model::addElement);
+        }
+        if (model.contains(shown)) {
+            samples.setSelectedValue(shown, true);
+        }
+        refilling = false;
+    }
+
+    private void selectSample(String name) {
+        if (!model.contains(name)) {
+            search.setText("");
+        }
+        if (name.equals(samples.getSelectedValue())) {
+            openSelection();
+        } else {
+            samples.setSelectedValue(name, true);
+        }
+    }
+
+    /** Changes the page and marks it on the rail: a sample, New analysis, or the run. */
+    private void go(String card) {
+        current = card;
+        cards.show(work, card);
+        newAnalysis.putClientProperty(FlatClientProperties.STYLE, card.equals("new") ? NEW_CURRENT : NEW_PLAIN);
+        samples.repaint();
+        railRun.refresh();
+    }
+
+    /* ---------- reports ---------- */
+
+    private JComponent reports() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        head.setBorder(Theme.pad(20, 32, 10, 24));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UIScale.scale(8), 0));
+        actions.setOpaque(false);
+        JButton share = Theme.plain("Share online");
+        share.addActionListener(e -> share());
+        browser.addActionListener(e -> ExternalLinks.open(this, page.getScheme().equals("file") ? ReportCatalog.standalone(java.nio.file.Path.of(page)).toUri() : page));
+        actions.add(browser);
+        actions.add(share);
+        head.add(title);
+        head.add(actions, BorderLayout.EAST);
+        tabs.setOpaque(false);
+        tabs.setBorder(Theme.pad(0, 18, 0, 0));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(head, BorderLayout.NORTH);
+        top.add(tabs);
+        panel.add(top, BorderLayout.NORTH);
+        reportBody.setOpaque(false);
+        reportBody.add(web, "web");
+        reportBody.add(message, "message");
+        panel.add(reportBody);
+        return panel;
+    }
+
+    private void openSelection() {
+        loadReports(samples.getSelectedValue());
+        showReports();
+    }
+
+    private void loadReports(String name) {
+        shown = name;
+        List<ReportCatalog.Report> reports = name.equals(ALL_SAMPLES) ? catalog.forAllSamples() : catalog.forSample(name);
+        title.setText(name);
+        tabs.removeAll();
+        ButtonGroup group = new ButtonGroup();
+        // Stay on the same report when moving between samples.
+        ReportCatalog.Report open = reports.stream().filter(r -> r.title().equals(lastTab)).findFirst().orElse(reports.get(0));
+        for (ReportCatalog.Report report : reports) {
+            JToggleButton tab = new JToggleButton(report.title(), report == open);
+            tab.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TAB);
+            tab.putClientProperty(FlatClientProperties.STYLE, "margin:8,14,10,14");
+            tab.setFont(Theme.font(1, UIScale.scale(16f)));
+            tab.setForeground(report.exists() ? Theme.INK : Theme.INK_2);
+            tab.addActionListener(e -> openReport(report));
+            group.add(tab);
+            tabs.add(tab);
+        }
+        tabs.revalidate();
+        tabs.repaint();
+        openReport(open);
+    }
+
+    private void openReport(ReportCatalog.Report report) {
+        lastTab = report.title();
+        page = report.file().toUri();
+        browser.setEnabled(report.exists());
+        if (report.exists()) {
+            web.show(page);
+            reportCards.show(reportBody, "web");
+        } else {
+            message.set("There is no " + report.title().toLowerCase() + " report yet", report.missing(), null, null);
+            reportCards.show(reportBody, "message");
+        }
+    }
+
+    private void pageFailed() {
+        boolean guide = GUIDE.equals(page);
+        message.set(guide ? "The guide could not be loaded" : "This report could not be opened",
+                guide ? "It is on mitogex.com, so this computer needs an internet connection to show it." : "The file may be damaged. Choose File > Rebuild report pages, or run the step again.", null, null);
+        reportCards.show(reportBody, "message");
+    }
+
+    private void showReports() {
+        go(names.isEmpty() && !GUIDE.equals(page) ? "welcome" : "reports");
+    }
+
+    private void showGuide() {
+        page = GUIDE;
+        title.setText("Getting started");
+        tabs.removeAll();
+        tabs.revalidate();
+        browser.setEnabled(true);
+        shown = "";
+        samples.clearSelection();
+        web.show(GUIDE);
+        reportCards.show(reportBody, "web");
+        go("reports");
+    }
+
+    private JComponent welcome() {
+        Message welcome = new Message();
+        welcome.set("Start with a folder of sequencing files",
+                "Choose a folder with paired FASTQ or BAM files. Every sample travels the line below, then appears on the left with its reports.",
+                "New analysis", this::showNewAnalysis);
+        RouteView route = new RouteView(false);
+        route.setStops(java.util.Arrays.stream(AnalysisStep.values()).map(s -> new RouteView.Stop(s.title(), s.tool() + ". " + s.description(), null)).toList());
+        welcome.addBelow(route);
+        return welcome;
+    }
+
+    /* ---------- runs ---------- */
+
+    private void showNewAnalysis() {
+        if (run != null && run.outcome() == PipelineRun.Outcome.RUNNING) {
+            showRun();
             return;
         }
-        webEngine.getLoadWorker().cancel();
-        webEngine.load(url);
-    });
+        newView.prepare(names.size());
+        go("new");
     }
 
-    private void populateComboBoxWithDirectories() {
-        RuntimePaths paths = RuntimePaths.fromCurrentWorkingDirectory();
-        String pathProgram = paths.resultsDir().toString() + "/";
-
-        System.out.println("Working directory: " + paths.appRoot());
-        System.out.println("Path to program: " + pathProgram);
-
-        String[] programs = {"FastQC", "Fastp", "Qualimap2", "MultiQC", "Variants", "Haplogroup"};
-        Set<String> sampleNames = new HashSet<>(); // Using a Set to ensure uniqueness
-        for (String program : programs) {
-            String pathProgramTools = pathProgram + program + "/";
-            File directory = new File(pathProgramTools);
-
-            if (directory.isDirectory() && directory.exists()) {
-                // Get the list of directories (sample names) inside each program's directory
-                String[] directoryNames = directory.list((current, name) -> new File(current, name).isDirectory());
-                if (directoryNames != null) {
-                    for (String directoryName : directoryNames) {
-                        if (!directoryName.equalsIgnoreCase("multiqc_data") && 
-    !directoryName.equalsIgnoreCase("trees") &&
-    !directoryName.equalsIgnoreCase("temp") &&
-    !directoryName.equalsIgnoreCase("summary")) {
-    sampleNames.add(directoryName);
-}
-                    }
-                }
-            } else {
-//            System.out.println("Invalid directory: " + pathProgramTools);
-            }
-        }
-        // Populate the JComboBox with unique sample names
-        SwingUtilities.invokeLater(() -> {
-            jComboBox1.removeAllItems();
-            jComboBox1.addItem("Select...");
-            for (String sampleName : sampleNames) {
-                jComboBox1.addItem(sampleName);
-            }
-        });
+    private void showRun() {
+        railRun.seen();
+        go("run");
     }
 
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
+    private void start(RunPlan plan) {
         try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
+            run = new PipelineRun(plan, paths, new PipelineRun.Listener() {
+                @Override
+                public void changed(PipelineRun changed) {
+                    SwingUtilities.invokeLater(() -> runChanged(changed));
                 }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(Main_windows.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(Main_windows.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(Main_windows.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(Main_windows.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+
+                @Override
+                public void output(String line) {
+                    runView.append(line);
+                }
+            });
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "The log file could not be created in " + paths.logsDir() + ".\nCheck that you can write to that folder, then start again.\n" + e.getMessage(),
+                    "Analysis not started", JOptionPane.ERROR_MESSAGE);
+            return;
         }
-        //</editor-fold>
-        //</editor-fold>
-//SwingUtilities.invokeLater(new Main_windows()::initAndShowGUI);
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new Main_windows().setVisible(true);
-            }
-        });
+        runView.show(run);
+        railRun.show(run);
+        setRunning(true);
+        showRun();
+        run.start();
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JComboBox<String> jComboBox1;
-    private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
-    private javax.swing.JLabel jLabel3;
-    private javax.swing.JLabel jLabel4;
-    private javax.swing.JLabel jLabel5;
-    private javax.swing.JLabel jLabel6;
-    private javax.swing.JLabel jLabel7;
-    private javax.swing.JLabel jLabel8;
-    private javax.swing.JLabel jLabel9;
-    private javax.swing.JMenu jMenu1;
-    private javax.swing.JMenuBar jMenuBar1;
-    private javax.swing.JMenuItem jMenuItem1;
-    private javax.swing.JMenuItem jMenuItem2;
-    private javax.swing.JMenuItem jMenuItem3;
-    private javax.swing.JPanel jPanel1;
-    private javax.swing.JPanel jPanel2;
-    private javax.swing.JPanel jPanel3;
-    private javax.swing.JSeparator jSeparator1;
-    // End of variables declaration//GEN-END:variables
+    private void runChanged(PipelineRun changed) {
+        runView.refresh();
+        railRun.refresh();
+        if (changed.outcome() != PipelineRun.Outcome.RUNNING) {
+            setRunning(false);
+            loadSamples();
+            if (!reportBody.isShowing() && !names.isEmpty()) {
+                // Have the new results ready behind the page that is open now.
+                loadReports(model.contains(shown) ? shown : ALL_SAMPLES);
+                filterSamples();
+            }
+            if (!runView.isShowing()) {
+                railRun.callAttention();
+                Toolkit.getDefaultToolkit().beep();
+            }
+        }
+    }
+
+    private void setRunning(boolean running) {
+        for (JComponent control : List.of(newAnalysis, newItem)) {
+            control.setEnabled(!running);
+            control.setToolTipText(running ? "One analysis runs at a time. Stop or finish the current one first." : null);
+        }
+    }
+
+    private void openResults(PipelineRun finished) {
+        railRun.show(null);
+        reload();
+    }
+
+    /* ---------- menu ---------- */
+
+    private JMenuBar menuBar() {
+        int ctrl = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        JMenu file = new JMenu("File");
+        file.setMnemonic('F');
+        newItem.addActionListener(e -> showNewAnalysis());
+        newItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, ctrl));
+        file.add(newItem);
+        file.add(item("Share online", this::share, null));
+        file.addSeparator();
+        file.add(item("Reload samples", this::reload, KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0)));
+        file.add(item("Rebuild report pages", this::rebuildPages, null));
+        file.add(item("Open results folder", () -> ExternalLinks.open(this, paths.resultsDir()), null));
+        file.addSeparator();
+        file.add(item("Exit", this::exit, KeyStroke.getKeyStroke(KeyEvent.VK_Q, ctrl)));
+        JMenu help = new JMenu("Help");
+        help.setMnemonic('H');
+        help.add(item("Getting started guide", this::showGuide, KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0)));
+        JMenuBar bar = new JMenuBar();
+        bar.add(file);
+        bar.add(help);
+        return bar;
+    }
+
+    private static JMenuItem item(String text, Runnable action, KeyStroke key) {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> action.run());
+        item.setAccelerator(key);
+        return item;
+    }
+
+    private void reload() {
+        loadSamples();
+        if (!names.isEmpty() && !shown.isEmpty()) {
+            loadReports(names.contains(shown) ? shown : ALL_SAMPLES);
+        }
+        showReports();
+    }
+
+    private void share() {
+        if (names.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "There are no reports to share yet. Finish an analysis first.", "Nothing to share", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        new ShareDialog(this, paths, run == null ? "" : run.plan().project()).setVisible(true);
+    }
+
+    private void rebuildPages() {
+        RunPlan.Command command = RunPlan.rebuildPages(paths);
+        if (!Files.isRegularFile(paths.script("Web/report_lib.sh"))) {
+            JOptionPane.showMessageDialog(this, "The report scripts in " + paths.scriptsDir() + " are older than this version of MitoGEx.\nInstall the current scripts, then rebuild the pages.",
+                    "Report scripts are out of date", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                Deque<String> last = new ArrayDeque<>();
+                boolean success = new CommandRunner().run(command.arguments(), command.directory(), Duration.ofHours(1), null, line -> {
+                    last.add(line);
+                    if (last.size() > 5) {
+                        last.remove();
+                    }
+                }, process -> { }).success();
+                return success ? null : String.join("\n", last);
+            }
+
+            @Override
+            protected void done() {
+                setCursor(Cursor.getDefaultCursor());
+                try {
+                    String problem = get();
+                    reload();
+                    if (problem != null) {
+                        JOptionPane.showMessageDialog(Main_windows.this, "Some report pages could not be written.\n" + problem, "Pages not rebuilt", JOptionPane.ERROR_MESSAGE);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(Main_windows.this, "The report pages could not be written.\n" + e.getCause().getMessage(), "Pages not rebuilt", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void exit() {
+        if (run != null && run.outcome() == PipelineRun.Outcome.RUNNING) {
+            Object[] options = {"Stop and exit", "Keep running"};
+            int choice = JOptionPane.showOptionDialog(this, "The analysis of " + run.plan().project() + " is still running.\nClosing MitoGEx stops it.",
+                    "Analysis is running", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+            if (choice != 0) {
+                return;
+            }
+            run.stop();
+        }
+        dispose();
+        System.exit(0);
+    }
+
+    /* ---------- parts ---------- */
+
+    /** Rail entry: white pill for the current one, as in the report pages. */
+    private final class SampleCell extends JLabel implements ListCellRenderer<String> {
+        private boolean selected;
+        private boolean focused;
+
+        SampleCell() {
+            setBorder(Theme.pad(0, 12, 0, 12));
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends String> list, String value, int index, boolean selected, boolean focused) {
+            // The pill says "you are here", so it leaves when another page is open.
+            selected &= current.equals("reports");
+            this.selected = selected;
+            this.focused = focused;
+            setText(value);
+            Theme.style(this, selected ? 2 : 0, 15f, selected ? Theme.INK : Color.WHITE);
+            setToolTipText(value.length() > 24 ? value : null);
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int arc = UIScale.scale(12);
+            if (selected) {
+                g.setColor(Color.WHITE);
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+            }
+            if (focused) {
+                g.setColor(selected ? Theme.INK : Color.WHITE);
+                g.setStroke(new BasicStroke(UIScale.scale(2f)));
+                int inset = UIScale.scale(2);
+                g.drawRoundRect(inset, inset, getWidth() - 2 * inset - 1, getHeight() - 2 * inset - 1, arc - inset, arc - inset);
+            }
+            g.dispose();
+            super.paintComponent(graphics);
+        }
+    }
+
+    /** The run on the rail. A finished run stays outlined until someone looks at it. */
+    private final class RailRun extends JPanel {
+        private final JButton open = new JButton();
+        private final RouteView route = new RouteView(true);
+        private PipelineRun shown;
+        private boolean attention;
+
+        RailRun() {
+            super(new BorderLayout());
+            setOpaque(false);
+            setVisible(false);
+            setBorder(Theme.pad(12, 10, 10, 6));
+            open.setHorizontalAlignment(JButton.LEFT);
+            open.setFont(Theme.font(2, UIScale.scale(15f)));
+            open.addActionListener(e -> showRun());
+            add(open, BorderLayout.NORTH);
+            add(route);
+            route.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            route.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    showRun();
+                }
+            });
+            new Timer(30_000, e -> refresh()).start();
+        }
+
+        void show(PipelineRun run) {
+            shown = run;
+            attention = false;
+            setVisible(run != null);
+            refresh();
+        }
+
+        void refresh() {
+            if (shown == null) {
+                return;
+            }
+            String word = switch (shown.outcome()) {
+                case RUNNING -> "Running: ";
+                case FINISHED -> "Finished: ";
+                case FAILED -> "Failed: ";
+                case STOPPED -> "Stopped: ";
+            };
+            open.setText(word + shown.plan().project());
+            open.setToolTipText("Show the run and its output");
+            open.putClientProperty(FlatClientProperties.STYLE, "background:" + (current.equals("run") ? "#2443C4" : "#355BF1")
+                    + ";foreground:#FFFFFF;borderWidth:0;hoverBackground:#2443C4;pressedBackground:#2443C4;focusedBackground:#2443C4;margin:4,4,4,4");
+            route.setStops(RouteView.stopsOf(shown));
+            repaint();
+        }
+
+        void callAttention() {
+            attention = true;
+            repaint();
+        }
+
+        void seen() {
+            attention = false;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            if (current.equals("run") && shown != null) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Theme.BLUE_DEEP);
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
+                g.dispose();
+            }
+            if (attention) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Color.WHITE);
+                g.setStroke(new BasicStroke(UIScale.scale(3f)));
+                int inset = UIScale.scale(2);
+                g.drawRoundRect(inset, inset, getWidth() - 2 * inset, getHeight() - 2 * inset, UIScale.scale(12), UIScale.scale(12));
+                g.dispose();
+            }
+        }
+    }
+
+    /** A page that says what is missing and what to do about it. */
+    private static final class Message extends JPanel {
+        private final JLabel heading = Theme.label("", 2, 24f, Theme.INK);
+        private final JTextArea text = Theme.text("", 16f, Theme.INK);
+        private final JButton action = Theme.primary("");
+        private Runnable onAction = () -> { };
+        private final JPanel rest = new JPanel(new BorderLayout());
+
+        Message() {
+            super(new GridBagLayout());
+            setBackground(Color.WHITE);
+            setBorder(Theme.pad(40, 32, 32, 32));
+            text.setColumns(48);
+            action.addActionListener(e -> onAction.run());
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridx = 0;
+            c.anchor = GridBagConstraints.WEST;
+            c.insets = Theme.pad(0, 0, 12, 0).getBorderInsets(null);
+            add(heading, c);
+            add(text, c);
+            c.insets = Theme.pad(10, 0, 0, 0).getBorderInsets(null);
+            add(action, c);
+            c.weightx = 1;
+            c.weighty = 1;
+            c.fill = GridBagConstraints.BOTH;
+            c.insets = Theme.pad(32, 0, 0, 0).getBorderInsets(null);
+            rest.setOpaque(false);
+            add(rest, c);
+        }
+
+        void addBelow(JComponent component) {
+            rest.add(component, BorderLayout.NORTH);
+        }
+
+        void set(String title, String body, String button, Runnable onAction) {
+            heading.setText(title);
+            text.setText(body);
+            action.setVisible(button != null);
+            action.setText(button);
+            this.onAction = onAction == null ? () -> { } : onAction;
+            revalidate();
+        }
+    }
 }
