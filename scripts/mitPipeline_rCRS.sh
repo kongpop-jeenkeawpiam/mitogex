@@ -2,6 +2,9 @@
 set -euo pipefail
 shopt -s nullglob
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 base_dir="$1"
 OUTPUT_JSON_DIR="$base_dir/Software/file_log/json"
 
@@ -48,29 +51,11 @@ mkdir -p "$base_dir/Results/SAM_rCRS"
 mkdir -p "$base_dir/Results/BAM_rCRS"
 mkdir -p "$base_dir/Results/Sort_rCRS"
 
-# Prefer sorted BAMs in Sort_rCRS (supports BAM-only runs), falling back to BAM_rCRS
-input_bams=("$base_dir/Results/Sort_rCRS"/*.sort.bam)
-using_sort_dir=true
-if [ "${#input_bams[@]}" -eq 0 ]; then
-    input_bams=("$base_dir/Results/BAM_rCRS"/*.bam)
-    using_sort_dir=false
-fi
+load_samples "$base_dir"
+find_results "$base_dir/Results/Sort_rCRS/" .sort.bam "sorted BAM file"
 
-if [ "${#input_bams[@]}" -eq 0 ]; then
-    echo "[ERROR] No BAM files found in Sort_rCRS or BAM_rCRS." >&2
-    exit 1
-fi
-
-for i in "${input_bams[@]}"; do
-    if [ "$using_sort_dir" = true ]; then
-        filename1=$(basename -- "$i" .sort.bam)
-        bam_file="$i"
-    else
-        filename=$(basename -- "$i" .bam)
-        filename1="${filename%%_*}"
-        bam_file="$base_dir/Results/Sort_rCRS/${filename1}.sort.bam"
-    fi
-
+for filename1 in "${FOUND[@]}"; do
+    bam_file="$base_dir/Results/Sort_rCRS/${filename1}.sort.bam"
     bam_index="${bam_file}.bai"
     output_json="${OUTPUT_JSON_DIR}/${filename1}_inputs.json"
 

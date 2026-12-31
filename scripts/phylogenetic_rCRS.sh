@@ -2,23 +2,35 @@
 set -euo pipefail
 shopt -s nullglob
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 base_dir="$1"
-project_title="${4:-MitoGEx}"
+# The web platform passes the project name as $4 after an empty $3, the desktop app as $3
+project_title="${4:-${3:-MitoGEx}}"
 
 cd "$base_dir"
 
 mkdir -p "$base_dir/Results/Phylogenetic"
 
-# Safely count the number of FASTA files in Haplogroup directory
-num_fasta_files=$(find "$base_dir/Results/Haplogroup" -maxdepth 1 -type f -name "*.fasta" 2>/dev/null | wc -l)
+load_samples "$base_dir"
+
+# The tree holds the samples of the chosen folder, not everything in the Haplogroup directory
+fasta_files=()
+for sample in "${SAMPLES[@]}"; do
+    if [ -f "$base_dir/Results/Haplogroup/$sample.fasta" ]; then
+        fasta_files+=("$base_dir/Results/Haplogroup/$sample.fasta")
+    fi
+done
+num_fasta_files=${#fasta_files[@]}
 
 if [ "$num_fasta_files" -lt 3 ]; then
     echo "Info: At least 3 FASTA files are required for phylogenetic analysis, but only $num_fasta_files were found."
     exit 0
 fi
 
-# Concatenate all .fasta files into one file
-cat "$base_dir/Results/Haplogroup"/*.fasta > "$base_dir/Results/Phylogenetic/${project_title}.fasta"
+# Concatenate the .fasta files into one file
+cat "${fasta_files[@]}" > "$base_dir/Results/Phylogenetic/${project_title}.fasta"
 
 # Run IQ-TREE2 for phylogenetic analysis
 iqtree2 -s "$base_dir/Results/Phylogenetic/${project_title}.fasta" -m MFP -B 1000 -T AUTO

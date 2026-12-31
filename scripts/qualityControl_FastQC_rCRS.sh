@@ -1,11 +1,10 @@
 #!/bin/bash
 set -e  # Exit script if any command fails
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 filename="$1/Software/file_log/all_file_log.txt"
-filename2="$1/Software/file_log/file_log.txt"
-file_long="$1/Software/file_log/file_long.txt"
-qc_fol=$1/Results/FastQC
-project_title=${3}
 # FastQC
 if [ -d "$1/Results/FastQC/" ]
         then
@@ -14,29 +13,16 @@ if [ -d "$1/Results/FastQC/" ]
             echo "Directory $1/Results/FastQC/ does not exists, Creating Directory..."
             mkdir $1/Results/FastQC/
         fi
-    while read p; do
-        counter=$((counter+1))
-        
-        filename=$(basename -- "$p")
-        extension="${filename##*.}"
-        filename="${filename%%.*}"
-        filename1="${filename%_*}"
-        
-        
-        if [ -d "$1/Results/FastQC/${filename1}" ]
-        then
-            echo "Directory $1/Results/FastQC/${filename1} exists."
-        else
-            
-            echo "Directory $1/Results/FastQC/${filename1} does not exists, Creating Directory..."
-            mkdir $1/Results/FastQC/${filename1}
-        fi
-        
-        fastqc -t ${2} $p --outdir=$1/Results/FastQC/${filename1}
-        
-        
-    done < $filename
-    
+
+# Every sequencing file of the chosen folder, also one without its pair
+declare -A qc_dirs
+while IFS= read -r p <&3; do
+    filename1=$(sample_name "$p")
+    mkdir -p "$1/Results/FastQC/${filename1}"
+    qc_dirs["$1/Results/FastQC/${filename1}"]=1
+    fastqc -t ${2} "$p" --outdir="$1/Results/FastQC/${filename1}"
+done 3< "$filename"
+
 ##Multiqc
 if [ -d "$1/Results/MultiQC/" ]
 then
@@ -47,4 +33,4 @@ else
     mkdir $1/Results/MultiQC/
 fi
 
-multiqc ${qc_fol} -f -o $1/Results/MultiQC
+multiqc "${!qc_dirs[@]}" -f -o $1/Results/MultiQC

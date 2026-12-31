@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# shellcheck source-path=SCRIPTDIR source=samples.sh
+source "$(dirname "${BASH_SOURCE[0]}")/samples.sh"
+
 # Arguments
 # $1 = working directory
 # $2 = number of threads
@@ -19,8 +22,16 @@ echo "Using BAM input directory: $bam_input"
 
 mkdir -p "$1/Results/Sort_rCRS"
 
-for i in "$bam_input"/*.bam; do
-    filename=$(basename "$i" .bam)
+# The web platform leaves $5 empty for FASTQ input, and the desktop app passes the BAM_rCRS folder
+if [ "${bam_input%/}" = "$1/Results/BAM_rCRS" ]; then
+    load_samples "$1" fastq
+else
+    load_samples "$1" bam
+fi
+find_results "$bam_input/" .bam "BAM file"
+
+for filename in "${FOUND[@]}"; do
+    i="$bam_input/$filename.bam"
 
     java -jar $3 "$1/Software/picard/picard.jar" AddOrReplaceReadGroups \
         I="$i" \

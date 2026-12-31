@@ -512,17 +512,16 @@ class PipelineOrchestrator:
         cancel_event: threading.Event,
         is_cancelled: CancelCheck | None,
     ) -> None:
-        # Ensure isolated Software/file_log/*.txt exists before running scripts
+        # The scripts analyse the files listed in Software/file_log, so list the uploads again:
+        # files may have been added or removed since the last run.
         select_script = self._resolve_script(project_dir, "select_dir.sh")
-        file_log_marker = project_dir / "Software" / "file_log" / "all_file_log.txt"
-        if not file_log_marker.is_file():
-            self._exec_command(
-                ["bash", str(select_script), str(project_dir), str(params.threads), str(uploads_dir)],
-                cwd=project_dir,
-                emit_log=emit_log,
-                cancel_event=cancel_event,
-                is_cancelled=is_cancelled,
-            )
+        self._exec_command(
+            ["bash", str(select_script), str(project_dir), str(params.threads), str(uploads_dir)],
+            cwd=project_dir,
+            emit_log=emit_log,
+            cancel_event=cancel_event,
+            is_cancelled=is_cancelled,
+        )
 
         if step_key == "qc":
             qc_multiqc_inputs: list[str] = []
