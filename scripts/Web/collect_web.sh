@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Links in these pages point at files copied beside them (see report_lib.sh).
+export REPORT_ONLINE=1
+
 mkdir -p $1/Results/Web_online
 
 # Generate tree.html for each contree file

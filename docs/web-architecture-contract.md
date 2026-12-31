@@ -65,7 +65,7 @@ mitogex/
 ├── scripts/                         # Existing bioinformatics Bash/Python/WDL scripts (contract preserved, bugs fixed)
 ├── docker/                          # Web-first Dockerfiles (api, worker, frontend/nginx)
 ├── docker-compose.yml               # postgres, redis, api, worker, beat, frontend (nginx reverse proxy)
-├── legacy-desktop/                  # Archived Java Swing/JavaFX desktop files
+├── desktop/                         # Desktop app (Java Swing/JavaFX), runs locally without this platform
 ├── DESIGN.md                        # Route-map design system documentation
 └── docs/
 ```

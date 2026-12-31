@@ -33,3 +33,11 @@ Software/file_log/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Desktop app
+desktop/target/
+/Software/
+/lib/
+/update.log
+/local_versions.txt
+.worktrees/

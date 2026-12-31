@@ -178,7 +178,7 @@ cd ${mitogex_dir}/Software/haplogrep3
 wget https://github.com/genepi/haplogrep3/releases/download/v3.2.1/haplogrep3-3.2.1-linux.zip
 unzip haplogrep3-3.2.1-linux.zip && rm haplogrep3-3.2.1-linux.zip
 ${mitogex_dir}/Software/haplogrep3/haplogrep3 trees
-chmod 777 ${mitogex_dir}/Software/haplogrep3/trees/phylotree-fu-rcrs/1.2/tree.yaml
+chmod 644 "${mitogex_dir}/Software/haplogrep3/trees/phylotree-fu-rcrs/1.2/tree.yaml"
 #Install haplocheckCLI
 mkdir ${mitogex_dir}/Software/mtdnaserver
 cd ${mitogex_dir}/Software/mtdnaserver
@@ -199,10 +199,10 @@ unzip chrM.zip && rm chrM.zip
 mv chrM/ ${mitogex_dir}/Software/References/
 
 
-#Download scripts
-wget https://mitogex.com/scripts/scripts.zip
-unzip scripts.zip && rm scripts.zip
-mv scripts/ ${mitogex_dir}/Software/
+#Scripts: desktop and web run the ones in this repository
+if [ ! -e "${mitogex_dir}/Software/scripts" ]; then
+    ln -s ../scripts "${mitogex_dir}/Software/scripts"
+fi
 
 cd ${mitogex_dir}
 wget https://mitogex.com/lib.zip

@@ -1,4 +1,13 @@
-# MitoGEx — Mitochondrial Genome Explorer (Web Platform)
+# MitoGEx — Mitochondrial Genome Explorer
+
+MitoGEx comes in two forms that run the same analysis scripts:
+
+| | Runs on | Start with |
+|---|---|---|
+| **Desktop app** | Your own computer. Tools, input files and results stay there, and no MitoGEx server is needed. | [desktop/README.md](desktop/README.md) |
+| **Web platform** | A server, for several users with accounts, uploads and share links. | The rest of this page |
+
+## Web Platform
 
 **MitoGEx** is a public multi-user web platform for end-to-end human mitochondrial DNA (mtDNA) sequencing analysis from paired-end FASTQ or BAM files (WGS & WES): quality control, alignment, variant calling, MitImpact 3.1.3 annotation, Haplogrep 3 haplogroup classification, phylogenetic reconstruction, and interactive reporting.
 
@@ -14,7 +23,7 @@ Published in *Genes* (MDPI, 17(3):338): [Link to Paper](https://www.mdpi.com/207
 | **Backend API** | FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL/SQLite (`backend/`) | JWT + HttpOnly refresh cookie auth, guest Demo Cohort, multi-user storage quotas & retention cleanup, resumable chunked uploads with R1/R2 & BAM pairing, SSE log streaming, CSV/XLSX/ZIP exports, cached NCBI PubMed proxy, read-only share links (`/share/:token`) |
 | **Pipeline Worker** | Python Orchestrator, Celery + Redis (`backend/app/pipeline/`, `scripts/`) | Per-project isolated workspaces preserving `Results/` contracts; supports **Local Worker**, **Slurm Workstation (SSH + Shared NFS / rsync)**, and user-selectable **CPU Standard** vs **NVIDIA Clara Parabricks Hybrid GPU (`pbrun fq2bam` + Broad `chrM` WDL)** |
 | **Deployment** | Docker Compose (`docker/`, `docker-compose.yml`) | Web-first stack (`postgres`, `redis`, `api`, `worker`, `beat`, `frontend` Nginx reverse proxy) — no X11/Xvfb required |
-| **Legacy Desktop** | `legacy-desktop/` | Archived original Java Swing/JavaFX desktop shell kept for reference |
+| **Desktop app** | Java 17, Swing, JavaFX (`desktop/`) | Local app for one user, no server needed. Uses the same `scripts/` and the same `Results/` layout |
 
 ---
 
@@ -84,7 +93,12 @@ cd backend && pytest -q
 
 # Frontend TypeScript check, Vitest unit tests, and production bundle
 cd frontend && npx tsc --noEmit && npm test && npm run build
+
+# Desktop app and HTML report pages
+cd desktop && mvn test
 ```
+
+A change in `scripts/` affects both forms, so run all three.
 
 ---
 
