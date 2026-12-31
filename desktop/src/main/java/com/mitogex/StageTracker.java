@@ -14,6 +14,7 @@ final class StageTracker {
     private final Set<AnalysisStep> steps;
     private AnalysisStep current;
     private boolean treeSkipped;
+    private int sample;
 
     StageTracker(Set<AnalysisStep> steps) {
         this.steps = steps;
@@ -28,6 +29,11 @@ final class StageTracker {
         return treeSkipped;
     }
 
+    /** Which sample alignment or sorting is working on, from 1, or 0 when the step covers every sample. */
+    int sample() {
+        return current == AnalysisStep.ALIGNMENT || current == AnalysisStep.SORTING ? sample : 0;
+    }
+
     /** Returns true when the line moves the run to another step. */
     boolean accept(String line) {
         if (line.contains("At least 3 FASTA files are required")) {
@@ -40,6 +46,9 @@ final class StageTracker {
             return false;
         }
         current = next;
+        if (next == AnalysisStep.ALIGNMENT) {
+            sample++;
+        }
         return true;
     }
 

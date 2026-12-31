@@ -125,10 +125,10 @@ public final class PipelineRun {
 
     private void runAllInOne(BufferedWriter writer) throws IOException, InterruptedException {
         StageTracker tracker = new StageTracker(plan.steps());
-        advanceTo(tracker.current());
+        advanceTo(tracker.current(), 0);
         boolean success = execute(plan.commands(paths).get(0), writer, line -> {
             if (tracker.accept(line)) {
-                advanceTo(tracker.current());
+                advanceTo(tracker.current(), tracker.sample());
             }
         });
         if (success) {
@@ -235,8 +235,13 @@ public final class PipelineRun {
         }
     }
 
-    private void advanceTo(AnalysisStep step) {
+    /** @param sample number of the sample being worked on, or 0 when the step covers every sample */
+    private void advanceTo(AnalysisStep step, int sample) {
         synchronized (this) {
+            notes.clear();
+            if (sample > 0) {
+                notes.put(step, "Running, sample " + sample + " of " + plan.input().complete().size());
+            }
             for (AnalysisStep s : plan.steps()) {
                 states.put(s, s.compareTo(step) < 0 ? State.DONE : s == step ? State.RUNNING : State.WAITING);
             }

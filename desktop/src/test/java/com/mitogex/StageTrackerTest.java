@@ -17,7 +17,9 @@ class StageTrackerTest {
         assertTrue(tracker.accept("INFO 2026-01-01 10:00:00 AddOrReplaceReadGroups"));
         assertTrue(tracker.accept("[M::process] read 100000 sequences"));
         assertEquals(AnalysisStep.ALIGNMENT, tracker.current());
+        assertEquals(2, tracker.sample(), "alignment and sorting take turns, sample by sample");
         assertTrue(tracker.accept("All JSON files generated."));
+        assertEquals(0, tracker.sample());
         assertFalse(tracker.accept("[M::mem_process_seqs] Processed 1000 reads"), "Cromwell realigns inside variant calling");
         assertTrue(tracker.accept("Processing /app/Results/Main_analysis_pipeline_output/VCF/A.sort.final.split.vcf"));
         assertTrue(tracker.accept("Directory /app/Results/AlignmentQuality/ exists."));
