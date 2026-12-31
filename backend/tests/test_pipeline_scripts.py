@@ -307,6 +307,20 @@ def test_slurm_job_keeps_full_sample_names(pipeline: Pipeline, accelerator: str)
     assert sorted(pipeline.tree("demo")) == samples
 
 
+@pytest.mark.parametrize("arguments", [("demo",), ("demo", "demo"), ("", "demo")])
+def test_tree_is_named_after_the_project_for_every_caller(pipeline: Pipeline, arguments: tuple[str, ...]) -> None:
+    """The desktop app passes the name third, or third and fourth. The web platform passes it fourth, after an empty third."""
+    samples = ["patient_01", "patient_02", "patient_03"]
+    reads(pipeline.input, *samples)
+    for sample in samples:
+        pipeline.earlier_run(sample)
+
+    pipeline.choose(pipeline.input)
+    pipeline.run("phylogenetic_rCRS.sh", 4, *arguments)
+
+    assert len(pipeline.tree("demo")) == 3
+
+
 def test_quality_of_sorted_files_covers_only_the_chosen_folder(pipeline: Pipeline) -> None:
     reads(pipeline.input, "patient_01")
     pipeline.earlier_run("former")
