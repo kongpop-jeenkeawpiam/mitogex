@@ -311,6 +311,25 @@ def test_parser_helper_edge_cases() -> None:
     assert pmids == ["2102618", "8447315"]
 
 
+def test_parse_haplogroups_reads_real_haplogrep3_quality_file(tmp_path: Path) -> None:
+    haplo_dir = tmp_path / "Haplogroup"
+    haplo_dir.mkdir()
+    (haplo_dir / "S1.txt").write_text(
+        '"SampleID"\t"Haplogroup"\t"Rank"\t"Quality"\t"Range"\n"S1"\t"M17c"\t"1"\t"0.8878"\t"1-16569"\n', encoding="utf-8"
+    )
+    # Header names with spaces, and a message that holds tabs of its own.
+    (haplo_dir / "S1.qc.txt").write_text(
+        '"SampleID"\t"Haplogroup"\t"Type"\t"Message"\t"Missing Mutations"\t"Global Private Mutations"\n'
+        '"S1"\t"M17c"\t"error"\t"The sample contains 2 variants according the rCRS: 290A\t310T\t (ALIGN)"\t"930C"\t"290A 310T 709A"\n',
+        encoding="utf-8",
+    )
+
+    sample = parse_haplogroups(tmp_path)["samples"][0]
+
+    assert sample["missing_mutations"] == "930C"
+    assert sample["global_private_mutations"] == "290A 310T 709A"
+
+
 def test_parse_haplogroups_custom_tree_yaml_and_single_sample_limits(tmp_path: Path) -> None:
     results_dir = tmp_path / "Results"
     logs_dir = tmp_path / "Logs"

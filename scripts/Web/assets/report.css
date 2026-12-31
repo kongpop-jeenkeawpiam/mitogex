@@ -181,7 +181,7 @@ tr.detail > td { padding: 0 0 24px; background: var(--wash); }
 .facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); margin: 0 0 var(--s4); }
 .facts div { max-width: 60ch; }
 .facts dt { font-size: .8125rem; color: var(--ink-2); }
-.facts dd { margin: 0; font-weight: 500; }
+.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .calls { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 0 var(--s6); margin: var(--s1) 0 var(--s4); padding: 0; list-style: none; }
 .calls li { display: flex; justify-content: space-between; gap: var(--s2); padding: 6px 0; border-bottom: 1px solid #cdd7f3; }
 .call { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
@@ -207,12 +207,16 @@ tr.detail > td { padding: 0 0 24px; background: var(--wash); }
 .stop .hit { fill: transparent; stroke: none; }
 .stop:hover .dot, .stop.on .dot { fill: var(--ink); }
 .stop.dim { opacity: .18; }
+.stop.tick line { stroke: var(--ink); stroke-width: 1.5; opacity: .55; }
+.stop.tick:hover line, .stop.tick.on line { stroke-width: 4; opacity: 1; }
+.stop.tick.dim { opacity: .12; }
 .mini svg { width: 100%; display: block; overflow: visible; }
 .mini { min-width: 240px; }
 .mini { position: relative; }
 .mini svg { height: 22px; }
 .mini-stops { position: absolute; inset: 0; pointer-events: none; }
 .mini-stops i { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+.mini-stops i.tick { width: 1px; height: 7px; margin: -10px 0 0; border: 0; border-radius: 0; background: var(--ink); opacity: .5; }
 .mini-stops i.flag { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 3.5px; z-index: 1; }
 .tip { position: fixed; z-index: 50; max-width: 320px; padding: 8px 12px; border-radius: var(--r); background: var(--ink); color: #fff; font-size: .875rem; pointer-events: none; }
 .tip b { display: block; }

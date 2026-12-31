@@ -30,10 +30,12 @@ const MitoGEx = (() => {
   function drawLine(el, variants, onPick) {
     const byIndex = new Map(variants.map(v => [String(v.i), v]));
     const flagged = variants.filter(v => v.flag).length;
+    // Unfiltered calls can number a thousand. Then only disease records are stops, the rest are ticks above the line.
+    const dense = variants.length - flagged > 120;
     // Drawn at the real width and redrawn on resize, so text keeps its size on every screen.
     function draw() {
       const W = Math.max(280, Math.round(el.clientWidth)), pad = 12, y = 74, x = p => pad + (p - 1) / (LENGTH - 1) * (W - 2 * pad);
-      const kept = new Map($$('.stop', el).map(s => [s.dataset.i, s.getAttribute('class')]));
+      const kept = new Map($$('.stop', el).map(s => [s.dataset.i, s.getAttribute('class').replace(' tick', '')]));
       // Label only variants with a disease record: three rows, then the tooltip carries the rest.
       const rowEnd = [-99, -99, -99];
       const leaders = [];
@@ -56,6 +58,7 @@ const MitoGEx = (() => {
         return `<text x="${cx.toFixed(1)}" y="${y + 27 + row * 17}" text-anchor="middle">${g[2]}</text>`;
       }).join('');
       const stops = [...variants].sort((a, b) => a.flag - b.flag).map(v =>
+        dense && !v.flag ? `<g class="${kept.get(String(v.i)) || 'stop'} tick" data-i="${v.i}"><line x1="${x(v.pos).toFixed(1)}" x2="${x(v.pos).toFixed(1)}" y1="${y - 9}" y2="${y - 19}"/></g>` :
         `<g class="${kept.get(String(v.i)) || 'stop'}" data-i="${v.i}"><circle class="hit" cx="${x(v.pos)}" cy="${y}" r="13"/><circle class="dot" cx="${x(v.pos)}" cy="${y}" r="${v.flag ? 8 : 5}" stroke-width="${v.flag ? 4 : 2.5}"/></g>`).join('');
       el.innerHTML = `<svg width="${W}" height="122" viewBox="0 0 ${W} 122" role="img" aria-label="Mitochondrial genome, 16,569 bases, with ${variants.length} variants marked, ${flagged} with a MITOMAP disease record. The table below lists them.">${track(x, y, 12)}${names}${leaders.join('')}${labels}${stops}</svg>`;
     }
@@ -72,7 +75,8 @@ const MitoGEx = (() => {
     // Stops sit in a second layer so stretching the line never distorts them.
     const layer = document.createElement('div');
     layer.className = 'mini-stops';
-    layer.innerHTML = stops.map(([pos, flag]) => `<i class="${flag ? 'flag' : ''}" style="left:${(x(pos) / W * 100).toFixed(2)}%"></i>`).join('');
+    const dense = stops.length > 60;
+    layer.innerHTML = stops.map(([pos, flag]) => `<i class="${flag ? 'flag' : dense ? 'tick' : ''}" style="left:${(x(pos) / W * 100).toFixed(2)}%"></i>`).join('');
     el.append(layer);
   }
 

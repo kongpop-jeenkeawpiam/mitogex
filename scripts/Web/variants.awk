@@ -49,6 +49,8 @@ function f(name) { return $(at[name]) }
 function cell(s) { return blank(s) ? "<span class=\"none\">\342\200\223</span>" : html(s) }
 function is_number(s) { return s ~ /^[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$/ }
 function level(s) { return is_number(s) ? sprintf("%.3f", s) : s }
+# Long insertions and deletions show their start and length. The detail and the exports have every base.
+function bases(s) { return length(s) > 12 ? html(substr(s, 1, 8)) "\342\200\246 <span class=\"quiet\">(" length(s) " bases)</span>" : html(s) }
 function ref_count(s,   parts, n, i, c) {
     n = split(s, parts, ";"); c = 0
     for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", parts[i]); if (parts[i] ~ /^[0-9]+$/) c++ }
@@ -87,7 +89,7 @@ mode == "rows" {
         html(pos " " f("Ref") ">" f("Alt") " " gene " " (blank(gene) && (pos <= 576 || pos >= 16024) ? "D-loop" : "") " " f("MITOMAP_Disease_Clinical_info") " " f("MITOMAP_Disease_Status") " " shown_filter " " f("Molecule_type"))
     printf "<td><button type=\"button\" class=\"expand\" aria-expanded=\"false\" aria-label=\"Details for position %s\"><svg class=\"icon\" aria-hidden=\"true\"><use href=\"#i-down\"/></svg></button></td>", html(pos)
     printf "<th scope=\"row\" class=\"num\" data-l=\"Position\" data-v=\"%s\">%s</th>", html(pos), html(pos)
-    printf "<td data-l=\"Change\" class=\"base\" data-v=\"%s&gt;%s\"><span class=\"sr\">%s to %s</span><span aria-hidden=\"true\">%s<svg class=\"icon\"><use href=\"#i-to\"/></svg>%s</span></td>", html(f("Ref")), html(f("Alt")), html(f("Ref")), html(f("Alt")), html(f("Ref")), html(f("Alt"))
+    printf "<td data-l=\"Change\" class=\"base\" data-v=\"%s&gt;%s\"><span class=\"sr\">%s to %s</span><span aria-hidden=\"true\">%s<svg class=\"icon\"><use href=\"#i-to\"/></svg>%s</span></td>", html(f("Ref")), html(f("Alt")), bases(f("Ref")), bases(f("Alt")), bases(f("Ref")), bases(f("Alt"))
     printf "<td data-l=\"Gene\" class=\"nowrap\">%s</td>", shown_gene
     if (is_number(het)) printf "<td data-l=\"Heteroplasmy\" data-v=\"%s\"><span class=\"level num\"><i style=\"--v:%s\"></i>%s</span></td>", het, (het > 1 ? 1 : het), het
     else printf "<td data-l=\"Heteroplasmy\" data-v=\"\">%s</td>", cell(het)

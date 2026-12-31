@@ -571,7 +571,11 @@ def parse_haplogroups(results_dir: Path, tree_yaml_path: Path | None = None) -> 
                         reader = csv.DictReader(handle, delimiter="\t")
                         qc_row = next(reader, None)
                         if qc_row:
-                            qnorm = {(k or "").strip().strip('"').lower(): (v or "").strip().strip('"') for k, v in qc_row.items()}
+                            # Haplogrep 3 names these columns with spaces: "Missing Mutations".
+                            qnorm = {
+                                (k or "").strip().strip('"').lower().replace(" ", "_"): (v or "").strip().strip('"')
+                                for k, v in qc_row.items()
+                            }
                             if qnorm.get("missing_mutations") is not None:
                                 missing_mutations = qnorm.get("missing_mutations", missing_mutations)
                             if qnorm.get("global_private_mutations") is not None:

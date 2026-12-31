@@ -84,6 +84,32 @@ class ReportPagesTest {
     }
 
     @Test
+    void longDeletionsAreShortenedInTheTableButKeptWhole() throws Exception {
+        Path clean = root.resolve("Results/ANNOVAR/S1.hg38_multianno_clean.txt");
+        String deleted = "ACGT".repeat(40);
+        Files.writeString(clean, Files.readString(clean).replaceFirst("\t73\t73\tA\t", "\t73\t232\t" + deleted + "\t"));
+
+        String html = page("web_variants.sh", "S1");
+
+        assertTrue(html.contains("ACGTACGT\u2026 <span class=\"quiet\">(160 bases)</span>"));
+        assertTrue(html.contains("\"" + deleted + "\""), "the detail and exports read the full sequence");
+    }
+
+    @Test
+    void haplogrepMessagesWithTabsDoNotShiftTheMutations() throws Exception {
+        Path haplogroup = Files.createDirectories(root.resolve("Results/Haplogroup"));
+        Files.writeString(haplogroup.resolve("S1.txt"), "\"SampleID\"\t\"Haplogroup\"\t\"Rank\"\t\"Quality\"\t\"Range\"\n\"S1\"\t\"M17c\"\t\"1\"\t\"0.8878\"\t\"1-16569\"\n");
+        Files.writeString(haplogroup.resolve("S1.qc.txt"), "\"SampleID\"\t\"Haplogroup\"\t\"Type\"\t\"Message\"\t\"Missing Mutations\"\t\"Global Private Mutations\"\n"
+                + "\"S1\"\t\"M17c\"\t\"error\"\t\"The sample contains 2 variants according the rCRS: 290A\t310T\t (ALIGN)\"\t\"930C\"\t\"290A 310T 709A\"\n");
+
+        String html = page("web_haplogroup.sh");
+
+        assertTrue(html.contains("data-l=\"Missing mutations\">930C</td>"));
+        assertTrue(html.contains("data-l=\"Global private mutations\">290A 310T 709A</td>"));
+        assertEquals("S1\tM17c\t88.7800\t16569\t930C\t290A 310T 709A", Files.readAllLines(root.resolve("Results/exported_haplogroup_data.txt")).get(1));
+    }
+
+    @Test
     void pagesNeedNoNetwork() throws Exception {
         for (String html : List.of(page("web_variants.sh", "S1"), page("web_sample.sh", "S1"), page("web_index.sh"), page("web_tree.sh", "demo", "missing.contree"))) {
             assertFalse(Pattern.compile("(?:src|href)=\"https?://[^\"]*\\.(?:js|css)\"|url\\(https?:").matcher(html).find());

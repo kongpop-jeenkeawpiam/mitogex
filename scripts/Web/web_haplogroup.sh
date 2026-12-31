@@ -18,8 +18,9 @@ if [ -f "$TREE_FILE" ] && command -v yq >/dev/null 2>&1; then
 fi
 
 # field <file> <line> <column>: one value from a quoted, tab-separated Haplogrep file.
+# Splits on quote-tab-quote, because the messages in the quality file hold tabs of their own.
 field() {
-    awk -F'\t' -v line="$2" -v column="$3" 'NR == line { gsub(/["\r]/, "", $column); print $column }' "$1" 2>/dev/null
+    awk -F'"\t"' -v line="$2" -v column="$3" 'NR == line { gsub(/["\r]/, "", $column); print $column }' "$1" 2>/dev/null
 }
 
 ROWS=""
@@ -35,7 +36,7 @@ for FILE in "$TARGET_DIR"/*.txt; do
     RANGE=${RANGE#1-}
     MISSING=$(field "$TARGET_DIR/$SAMPLE.qc.txt" 2 5)
     PRIVATE=$(field "$TARGET_DIR/$SAMPLE.qc.txt" 2 6)
-    PERCENT=$(awk -v q="${QUALITY:-0}" 'BEGIN { print q * 100 }')
+    PERCENT=$(awk -v q="${QUALITY:-0}" 'BEGIN { printf "%.4f", q * 100 }')
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$SAMPLE" "$HAPLOGROUP" "$PERCENT" "$RANGE" "$MISSING" "$PRIVATE" >> "$OUTPUT_FILE"
     [ -n "$HAPLOGROUP" ] && SAMPLES_JSON+="${SAMPLES_JSON:+,}$(json_text "$HAPLOGROUP")"
     show() { if [ -n "$1" ]; then html_text "$1"; else printf '%s' "$dash"; fi; }
