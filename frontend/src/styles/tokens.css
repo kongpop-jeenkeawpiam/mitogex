@@ -1,0 +1,85 @@
+/* Self-hosted Fira Sans (OFL) */
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('/fonts/FiraSans-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('/fonts/FiraSans-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fira Sans';
+  src: url('/fonts/FiraSans-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Brand & Structural Palette ("Route Map") */
+  --brand-blue: #355bf1;
+  --brand-blue-hover: #284bd9;
+  --brand-blue-deep: #2443c4;
+  --navy: #14245c;
+  --navy-hover: #0d1942;
+  --ink-primary: #14245c;
+  --ink-muted: #3a4668;
+  --ink-subtle: #5a668a;
+
+  /* Flat Surfaces & Borders */
+  --surface: #ffffff;
+  --surface-tint: #edf1fd;
+  --surface-hover: #f6f8fe;
+  --surface-muted: #f8f9fc;
+  --border-hairline: #dde4f5;
+  --border-input: #b9c3e0;
+  --border-strong: #8a94ad;
+
+  /* Mitochondrial Gene-Group Line Colors (16,569 bp rCRS) */
+  --gene-dloop: #8a94ad;
+  --gene-trna: #8a94ad;
+  --gene-rrna: #7a5ae0;
+  --gene-nd: #355bf1;
+  --gene-co: #0b8a6a;
+  --gene-atp: #e38b00;
+  --gene-cyb: #d6336c;
+
+  /* Accessible Semantic Severity & Status Tokens (>=4.5:1 text contrast) */
+  --sev-pathogenic-ink: #9b1c1c;
+  --sev-pathogenic-bg: #fdf2f2;
+  --sev-pathogenic-border: #f8b4b4;
+
+  --sev-likely-ink: #92400e;
+  --sev-likely-bg: #fffbeb;
+  --sev-likely-border: #fcd34d;
+
+  --sev-uncertain-ink: #3730a3;
+  --sev-uncertain-bg: #eef2ff;
+  --sev-uncertain-border: #c7d2fe;
+
+  --sev-benign-ink: #065f46;
+  --sev-benign-bg: #ecfdf5;
+  --sev-benign-border: #a7f3d0;
+
+  --sev-na-ink: #475569;
+  --sev-na-bg: #f1f5f9;
+  --sev-na-border: #cbd5e1;
+
+  /* Typography */
+  --font-sans: 'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Menlo, Consolas, monospace;
+
+  /* Layout Metrics */
+  --rail-width: 270px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+}

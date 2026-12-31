@@ -1,0 +1,1 @@
+"""MitoGEx Backend Application Package."""

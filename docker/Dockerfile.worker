@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1.7
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    MITOGEX_ROOT_DIR=/opt/mitogex \
+    MITOGEX_DATA_DIR=/data/mitogex \
+    PATH="/opt/mitogex/Software/bwa-mem2:/opt/mitogex/Software/gatk:/opt/mitogex/Software/haplogrep3:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash \
+    bc \
+    curl \
+    default-jre-headless \
+    jq \
+    perl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash --uid 1000 mitogex
+
+WORKDIR /opt/mitogex
+
+COPY backend/requirements.txt /opt/mitogex/backend/requirements.txt
+RUN pip install --upgrade pip && pip install -r /opt/mitogex/backend/requirements.txt
+
+COPY backend /opt/mitogex/backend
+COPY scripts /opt/mitogex/scripts
+
+RUN chmod +x /opt/mitogex/scripts/*.sh \
+    && mkdir -p /data/mitogex /opt/mitogex/Software \
+    && chown -R mitogex:mitogex /opt/mitogex /data/mitogex
+
+WORKDIR /opt/mitogex/backend
+USER mitogex
+
+CMD ["celery", "-A", "app.pipeline.celery_app", "worker", "--loglevel=info", "--concurrency=2"]

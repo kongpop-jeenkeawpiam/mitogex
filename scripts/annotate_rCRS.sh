@@ -1,33 +1,29 @@
 #!/bin/bash
-set -e  # Exit script if any command fails
+set -euo pipefail
+shopt -s nullglob
+
+base_dir="$1"
+
+mkdir -p "$base_dir/Results/ANNOVAR"
+mkdir -p "$base_dir/Results/Web"
 
 # Annotate Variants
-for VCFFile in $1/Results/Main_analysis_pipeline_output/VCF/*.sort.final.split.vcf; do
-filename=$(basename -- "$VCFFile" .sort.final.split.vcf)
-if [ -d "$1/Results/ANNOVAR/" ]
-then
-    echo "Directory $1/Results/ANNOVAR/ exists."
-else
-    echo "Directory $1/Results/ANNOVAR/ does not exists, Creating Directory..."
-    mkdir $1/Results/ANNOVAR/
-fi
-cd $1/Results/ANNOVAR
-if [[ "$VCFFile" != *"index"* ]]; then
-        # Your processing commands go here
+for VCFFile in "$base_dir/Results/Main_analysis_pipeline_output/VCF"/*.sort.final.split.vcf; do
+    sample_name=$(basename -- "$VCFFile" .sort.final.split.vcf)
+    cd "$base_dir/Results/ANNOVAR"
+    if [[ "$VCFFile" != *"index"* ]]; then
         echo "Processing $VCFFile"
-        perl $1/Software/annovar/convert2annovar.pl -format vcf4 -includeinfo ${VCFFile} > ${filename}.avinput
-        perl $1/Software/annovar/table_annovar.pl ${filename}.avinput $1/Software/annovar/humandb -buildver hg38 -out ${filename} -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
-        python $1/Software/scripts/python/extract_heteroplasmy.py ${filename}.hg38_multianno.txt
+        perl "$base_dir/Software/annovar/convert2annovar.pl" -format vcf4 -includeinfo "${VCFFile}" > "${sample_name}.avinput"
+        perl "$base_dir/Software/annovar/table_annovar.pl" "${sample_name}.avinput" "$base_dir/Software/annovar/humandb" -buildver hg38 -out "${sample_name}" -remove -protocol MitImpact313 -operation f -nastring . -polish -otherinfo
+        python "$base_dir/Software/scripts/python/extract_heteroplasmy.py" "${sample_name}.hg38_multianno.txt"
     else
         echo "Skipping $VCFFile (contains 'index')"
     fi
 done
 
-
-
-# Generate sample.html for each BASENAME in the loop
-for FILE in "$1/Results/ANNOVAR"/*.hg38_multianno_clean.txt; do
-    BASENAME=$(basename "$FILE" .hg38_multianno_clean.txt)
-    bash $1/Software/scripts/Web/web_sample.sh "${1}" "${BASENAME}" > "$1/Results/Web/sample_${BASENAME}.html"
-    bash $1/Software/scripts/Web/web_variants.sh "${1}" "${BASENAME}" > "$1/Results/Web/variants_${BASENAME}.html"
+# Generate sample.html and variants.html for each BASENAME
+for FILE in "$base_dir/Results/ANNOVAR"/*.hg38_multianno_clean.txt; do
+    BASENAME=$(basename -- "$FILE" .hg38_multianno_clean.txt)
+    bash "$base_dir/Software/scripts/Web/web_sample.sh" "${base_dir}" "${BASENAME}" > "$base_dir/Results/Web/sample_${BASENAME}.html"
+    bash "$base_dir/Software/scripts/Web/web_variants.sh" "${base_dir}" "${BASENAME}" > "$base_dir/Results/Web/variants_${BASENAME}.html"
 done

@@ -1,0 +1,35 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Runtime data & SQLite databases
+data/
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+Results/
+Logs/
+Software/file_log/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

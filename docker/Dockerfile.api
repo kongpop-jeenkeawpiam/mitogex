@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1.7
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    MITOGEX_ROOT_DIR=/opt/mitogex \
+    MITOGEX_DATA_DIR=/data/mitogex
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash --uid 1000 mitogex
+
+WORKDIR /opt/mitogex
+
+COPY backend/requirements.txt /opt/mitogex/backend/requirements.txt
+RUN pip install --upgrade pip && pip install -r /opt/mitogex/backend/requirements.txt
+
+COPY backend /opt/mitogex/backend
+COPY scripts /opt/mitogex/scripts
+
+RUN mkdir -p /data/mitogex && chown -R mitogex:mitogex /opt/mitogex /data/mitogex
+
+WORKDIR /opt/mitogex/backend
+USER mitogex
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
