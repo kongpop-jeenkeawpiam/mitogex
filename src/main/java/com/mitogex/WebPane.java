@@ -26,12 +26,40 @@ import netscape.javascript.JSObject;
 final class WebPane extends JPanel {
     private static final Pattern SAMPLE_PAGE = Pattern.compile("^file:.*/Results/Web/sample_(.+)\\.html(?:#.*)?$");
 
+    private static boolean fontsLoaded;
+
     private final Consumer<String> onSample;
     private final Runnable onFailure;
     // JavaFX only keeps a weak reference to objects handed to a page.
     private final Host host = new Host();
     private WebEngine engine;
     private String wanted;
+
+    /** Starts JavaFX and its web engine beside the window. Built one after the other, the first report waits for both. */
+    static void preload() {
+        Thread thread = new Thread(() -> {
+            try {
+                Platform.startup(() -> {
+                    loadFonts();
+                    new WebView().getEngine().loadContent("<p>MitoGEx</p>");
+                });
+            } catch (IllegalStateException e) {
+                // The window was quicker and has started JavaFX itself.
+            }
+        }, "mitogex-javafx");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Call on the JavaFX thread before any WebView is made: WebKit does not look again for a font it once missed. */
+    private static void loadFonts() {
+        if (!fontsLoaded) {
+            for (String face : new String[] {"Regular", "Medium", "Bold"}) {
+                javafx.scene.text.Font.loadFont(WebPane.class.getResourceAsStream("/fonts/FiraSans-" + face + ".ttf"), 14);
+            }
+            fontsLoaded = true;
+        }
+    }
 
     WebPane(Consumer<String> onSample, Runnable onFailure) {
         super(new BorderLayout());
@@ -41,9 +69,7 @@ final class WebPane extends JPanel {
         add(panel);
         Platform.setImplicitExit(false);
         Platform.runLater(() -> {
-            for (String face : new String[] {"Regular", "Medium", "Bold"}) {
-                javafx.scene.text.Font.loadFont(WebPane.class.getResourceAsStream("/fonts/FiraSans-" + face + ".ttf"), 14);
-            }
+            loadFonts();
             WebView view = new WebView();
             engine = view.getEngine();
             engine.locationProperty().addListener((property, old, location) -> followed(location));

@@ -1,8 +1,7 @@
 # Reads <sample>.hg38_multianno_clean.txt and writes, by mode:
 #   rows  the variant table rows
 #   json  the same variants with every predictor call, for the detail view
-#   line  [position, has disease record] pairs, for the small line on the index page
-#   count <variants> <variants MITOMAP marks as confirmed>
+#   index <variants> <variants MITOMAP marks as confirmed> <[position, has disease record] pairs>
 # Works with gawk and mawk. Splitting on single tabs keeps empty fields in place.
 
 function names_list() {
@@ -34,6 +33,7 @@ function names_list() {
 }
 function html(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
 function json(s,   out, i, c) {
+    if (s !~ /[\\"<\001-\037]/) return "\"" s "\""
     out = ""
     for (i = 1; i <= length(s); i++) {
         c = substr(s, i, 1)
@@ -71,8 +71,10 @@ NF == 0 { next }
     row++
     flag = !blank(f("MITOMAP_Disease_Clinical_info"))
 }
-mode == "count" { if (f("MITOMAP_Disease_Status") ~ /^Cfrm/) confirmed++ }
-mode == "line" { printf "%s[%d,%d]", (row > 1 ? "," : ""), f("Start"), flag }
+mode == "index" {
+    if (f("MITOMAP_Disease_Status") ~ /^Cfrm/) confirmed++
+    pairs = pairs sprintf("%s[%d,%d]", (row > 1 ? "," : ""), f("Start"), flag)
+}
 mode == "json" {
     printf "%s[", (row > 1 ? ",\n" : "")
     for (i = 1; i <= m; i++) printf "%s%s", (i > 1 ? "," : ""), json(fields[i] == "HeteroplasmyLevels" ? level(f(fields[i])) : f(fields[i]))
@@ -96,4 +98,4 @@ mode == "rows" {
     printf "<td data-l=\"Filter\" class=\"filter\">%s</td>", cell(shown_filter)
     printf "<td data-l=\"References\" class=\"num\" data-v=\"%s\">%s</td></tr>\n", (refs ? refs : ""), (refs ? refs : "<span class=\"none\">\342\200\223</span>")
 }
-END { if (mode == "count") print row + 0, confirmed + 0 }
+END { if (mode == "index") print row + 0, confirmed + 0, "[" pairs "]" }

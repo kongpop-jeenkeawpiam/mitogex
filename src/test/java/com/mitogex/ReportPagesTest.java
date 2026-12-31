@@ -104,4 +104,53 @@ class ReportPagesTest {
     void aSampleWithoutResultsSaysWhatToDo() throws Exception {
         assertTrue(page("web_variants.sh", "S2").contains("No annotated variants for S2"));
     }
+
+    @Test
+    void haplogroupsKeepEmptyValuesInTheirColumns() throws Exception {
+        Path haplogroups = Files.createDirectories(root.resolve("Results/Haplogroup"));
+        Files.writeString(haplogroups.resolve("S1.txt"), "\"SampleID\"\t\"Haplogroup\"\t\"Rank\"\t\"Quality\"\t\"Range\"\n\"S1\"\t\"U5&a\"\t\"1\"\t\"0.9125\"\t\"1-16569\"\n");
+        Files.writeString(haplogroups.resolve("S1.qc.txt"), "a\tb\tc\td\te\tf\n\"S1\"\t\"\"\t\"\"\t\"\"\t\"\"\t\"152C\"\n");
+        Files.writeString(haplogroups.resolve("S2.txt"), "\"SampleID\"\t\"Haplogroup\"\n\"S2\"\t\"H1\"\n");
+
+        String html = page("web_haplogroup.sh");
+
+        assertEquals(List.of("S1\tU5&a\t91.25\t16569\t\t152C", "S2\tH1\t0\t\t\t"),
+                Files.readAllLines(root.resolve("Results/exported_haplogroup_data.txt")).subList(1, 3));
+        assertTrue(html.contains(">U5&amp;a<"));
+        assertTrue(html.contains("\"samples\":[\"U5&a\",\"H1\"]"));
+    }
+
+    private int rebuild() throws Exception {
+        Path scripts = root.resolve("Software/scripts");
+        if (!Files.exists(scripts)) {
+            Files.createDirectories(scripts.getParent());
+            Files.createSymbolicLink(scripts, WEB.getParent());
+        }
+        return new ProcessBuilder("bash", scripts.resolve("webIndex_rCRS.sh").toString(), root.toString())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start().waitFor();
+    }
+
+    @Test
+    void rebuildingWritesThePagesOfEverySample() throws Exception {
+        Path annovar = root.resolve("Results/ANNOVAR");
+        for (int i = 2; i <= 9; i++) {
+            Files.copy(annovar.resolve("S1.hg38_multianno_clean.txt"), annovar.resolve("S" + i + ".hg38_multianno_clean.txt"));
+        }
+
+        assertEquals(0, rebuild());
+
+        for (int i = 1; i <= 9; i++) {
+            assertEquals(page("web_sample.sh", "S" + i), Files.readString(root.resolve("Results/Web/sample_S" + i + ".html")));
+            assertEquals(page("web_variants.sh", "S" + i), Files.readString(root.resolve("Results/Web/variants_S" + i + ".html")));
+        }
+        assertTrue(Files.exists(root.resolve("Results/Web/index.html")));
+    }
+
+    @Test
+    void rebuildingReportsAPageThatCouldNotBeWritten() throws Exception {
+        // A folder in the place of the new page makes writing it fail.
+        Files.createDirectories(root.resolve("Results/Web/variants_S1.html.new"));
+
+        assertFalse(rebuild() == 0);
+    }
 }

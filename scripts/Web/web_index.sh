@@ -54,12 +54,13 @@ $(export_menu)
 EOF
     LINES_JSON=""
     for FILE in "${FILES[@]}"; do
-        SAMPLE=$(basename "$FILE" .hg38_multianno.txt)
+        SAMPLE=${FILE##*/}
+        SAMPLE=${SAMPLE%.hg38_multianno.txt}
         CLEAN="$TARGET_DIR/$SAMPLE.hg38_multianno_clean.txt"
-        HAPLOGROUP=$(awk -F'\t' 'NR==2 {print $2}' "$BASE_DIR/Results/Haplogroup/$SAMPLE.txt" 2>/dev/null | tr -d '"\r')
+        HAPLOGROUP=$(awk -F'\t' 'NR == 2 { gsub(/["\r]/, "", $2); print $2 }' "$BASE_DIR/Results/Haplogroup/$SAMPLE.txt" 2>/dev/null)
         if [ -f "$CLEAN" ]; then
-            read -r TOTAL CONFIRMED < <(awk -v mode=count -f "$REPORT_LIB_DIR/variants.awk" "$CLEAN")
-            LINES_JSON+="${LINES_JSON:+,}$(json_text "$SAMPLE"):[$(awk -v mode=line -f "$REPORT_LIB_DIR/variants.awk" "$CLEAN")]"
+            read -r TOTAL CONFIRMED STOPS < <(awk -v mode=index -f "$REPORT_LIB_DIR/variants.awk" "$CLEAN")
+            LINES_JSON+="${LINES_JSON:+,}$(json_text "$SAMPLE"):$STOPS"
         else
             # The first line of an ANNOVAR table is its header.
             TOTAL=$(awk 'NR > 1 && NF { n++ } END { print n + 0 }' "$FILE")

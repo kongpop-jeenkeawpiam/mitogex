@@ -28,10 +28,19 @@ for contree in "$ROOT/Results/Phylogenetic/"*.fasta.contree; do
     page "$ROOT/Results/Phylogenetic/tree.html" "$WEB/web_tree.sh" "$ROOT" "$(basename "$contree" .fasta.contree)" "$contree"
 done
 
-for file in "$ROOT/Results/ANNOVAR"/*.hg38_multianno_clean.txt; do
-    sample=$(basename "$file" .hg38_multianno_clean.txt)
+# These pages link to the two above and not to each other, so the samples can share the cores.
+sample_pages() {
+    set -eo pipefail
+    local sample="${1##*/}"
+    sample="${sample%.hg38_multianno_clean.txt}"
     page "$OUT/sample_$sample.html" "$WEB/web_sample.sh" "$ROOT" "$sample"
     page "$OUT/variants_$sample.html" "$WEB/web_variants.sh" "$ROOT" "$sample"
-done
+}
+export ROOT WEB OUT
+export -f page sample_pages
+annotated=("$ROOT/Results/ANNOVAR"/*.hg38_multianno_clean.txt)
+if [ "${#annotated[@]}" -gt 0 ]; then
+    printf '%s\0' "${annotated[@]}" | xargs -0 -n 1 -P "$(nproc)" bash -c 'sample_pages "$1"' _
+fi
 
 page "$OUT/index.html" "$WEB/web_index.sh" "$ROOT"

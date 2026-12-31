@@ -12,14 +12,27 @@ REPORT_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPORT_ASSETS="$REPORT_LIB_DIR/assets"
 
 # html_text <text>: escape text for HTML content and attributes.
+# Pages call this for every sample, so it runs in the shell itself. The replacements are
+# quoted because bash 5.2 reads a bare & as the matched text.
 html_text() {
-    printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&#39;/g"
+    local text="$1"
+    text=${text//&/"&amp;"}
+    text=${text//</"&lt;"}
+    text=${text//>/"&gt;"}
+    text=${text//\"/"&quot;"}
+    text=${text//\'/"&#39;"}
+    printf '%s' "$text"
 }
 
 # json_text <text>: a quoted JSON string that is safe inside a <script> element.
 json_text() {
-    printf '%s' "$1" | awk 'BEGIN { ORS = "" } { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/</, "\\u003c"); gsub(/[\001-\037]/, " "); if (NR > 1) print " "; print }
-        END { }' | sed -e 's/^/"/' -e 's/$/"/' | grep . || printf '""'
+    # The C locale makes the control characters a plain range of bytes.
+    local LC_ALL=C text="$1"
+    text=${text//\\/"\\\\"}
+    text=${text//\"/"\\\""}
+    text=${text//</"\\u003c"}
+    text=${text//[$'\001'-$'\037']/ }
+    printf '"%s"' "$text"
 }
 
 icon() {
